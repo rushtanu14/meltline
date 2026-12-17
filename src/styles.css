@@ -1,0 +1,23 @@
+:root {
+  --ink: #191919;
+  --ink-2: #5c5c5c;
+  --rule: #dadada;
+  --surface: #ffffff;
+  --none: #6b6b6b;
+  --yours: #eb6834;
+  --best: #2a78d6;
+  --ice: #bfd9f5;
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--surface);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.page { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
+.brand { font-weight: 700; margin: 0 0 32px; }
+h1 { font-size: 40px; line-height: 1.1; letter-spacing: -0.01em; margin: 0 0 8px; font-weight: 700; }
+.lede { color: var(--ink-2); margin: 0; font-size: 16px; }
+@media (max-width: 720px) { h1 { font-size: 30px; } }

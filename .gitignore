@@ -1,0 +1,8 @@
+proof/dl/
+node_modules/
+dist/
+proof/out/lp-input.json
+.DS_Store
+coverage/
+docs/4-BUILD-PLAN.md
+docs/5-SUBMISSION.md

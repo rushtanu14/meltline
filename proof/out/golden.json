@@ -1,0 +1,172 @@
+{
+ "tank": {
+  "capKwh": 800,
+  "thickMm": 20,
+  "mat": "bio5"
+ },
+ "maxKw": 219.559276,
+ "days": {
+  "heatwave": {
+   "none": {
+    "peakKw": 282,
+    "peakClock": 14,
+    "eveningKw": 269.4,
+    "kwh": 2921.3,
+    "co2Kg": 971.7
+   },
+   "timer": {
+    "peakKw": 285.6,
+    "peakClock": 21,
+    "eveningKw": 178.6,
+    "kwh": 2900.5,
+    "co2Kg": 986.4
+   },
+   "peak": {
+    "peakKw": 215.1,
+    "peakClock": 10,
+    "eveningKw": 214.8,
+    "kwh": 2848.2,
+    "co2Kg": 972.8
+   },
+   "grid": {
+    "peakKw": 282,
+    "peakClock": 14,
+    "eveningKw": 151,
+    "kwh": 2875.9,
+    "co2Kg": 959.2
+   },
+   "co2": {
+    "peakKw": 282,
+    "peakClock": 14,
+    "eveningKw": 269.4,
+    "kwh": 2883.9,
+    "co2Kg": 957.6
+   },
+   "peak_10mm": {
+    "peakKw": 215.1,
+    "peakClock": 10,
+    "eveningKw": 214.8,
+    "kwh": 2848.2,
+    "co2Kg": 972.8
+   },
+   "peak_40mm": {
+    "peakKw": 239.6,
+    "peakClock": 16,
+    "eveningKw": 239.6,
+    "kwh": 2977.6,
+    "co2Kg": 1008.9
+   },
+   "peak_ice": {
+    "peakKw": 215.1,
+    "peakClock": 10,
+    "eveningKw": 214.8,
+    "kwh": 2890.6,
+    "co2Kg": 989.2
+   },
+   "plus2C": {
+    "none": {
+     "peakKw": 296.4,
+     "peakClock": 14,
+     "eveningKw": 283.8,
+     "kwh": 3269.8,
+     "co2Kg": 1092
+    },
+    "plannedOnForecast": {
+     "peakKw": 234.9,
+     "peakClock": 5,
+     "eveningKw": 227.3,
+     "kwh": 3197.1,
+     "co2Kg": 1094.2
+    },
+    "perfectForesight": {
+     "peakKw": 228.4,
+     "peakClock": 13,
+     "eveningKw": 227.3,
+     "kwh": 3196.9,
+     "co2Kg": 1095
+    }
+   }
+  },
+  "ordinary": {
+   "none": {
+    "peakKw": 194.6,
+    "peakClock": 15,
+    "eveningKw": 192.1,
+    "kwh": 1393.8,
+    "co2Kg": 313
+   },
+   "timer": {
+    "peakKw": 286.3,
+    "peakClock": 21,
+    "eveningKw": 123.9,
+    "kwh": 1366,
+    "co2Kg": 329
+   },
+   "peak": {
+    "peakKw": 147.3,
+    "peakClock": 13,
+    "eveningKw": 147.1,
+    "kwh": 1342.5,
+    "co2Kg": 332.9
+   },
+   "grid": {
+    "peakKw": 194.6,
+    "peakClock": 15,
+    "eveningKw": 101.3,
+    "kwh": 1380.7,
+    "co2Kg": 309.3
+   },
+   "co2": {
+    "peakKw": 194.6,
+    "peakClock": 15,
+    "eveningKw": 192.1,
+    "kwh": 1397.2,
+    "co2Kg": 305.2
+   },
+   "peak_10mm": {
+    "peakKw": 147.3,
+    "peakClock": 13,
+    "eveningKw": 147.1,
+    "kwh": 1342.5,
+    "co2Kg": 332.9
+   },
+   "peak_40mm": {
+    "peakKw": 164.7,
+    "peakClock": 16,
+    "eveningKw": 164.7,
+    "kwh": 1447.2,
+    "co2Kg": 344.8
+   },
+   "peak_ice": {
+    "peakKw": 147.3,
+    "peakClock": 13,
+    "eveningKw": 147.1,
+    "kwh": 1384.3,
+    "co2Kg": 345.7
+   },
+   "plus2C": {
+    "none": {
+     "peakKw": 212.3,
+     "peakClock": 15,
+     "eveningKw": 209.8,
+     "kwh": 1704.9,
+     "co2Kg": 389.7
+    },
+    "plannedOnForecast": {
+     "peakKw": 164.8,
+     "peakClock": 2,
+     "eveningKw": 162.8,
+     "kwh": 1653.9,
+     "co2Kg": 411.4
+    },
+    "perfectForesight": {
+     "peakKw": 160.8,
+     "peakClock": 16,
+     "eveningKw": 160.8,
+     "kwh": 1654,
+     "co2Kg": 410
+    }
+   }
+  }
+ }
+}
