@@ -7,3 +7,5 @@ coverage/
 docs/4-BUILD-PLAN.md
 docs/5-SUBMISSION.md
 .claude/
+video/node_modules
+video/out/
