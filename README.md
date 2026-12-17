@@ -9,10 +9,10 @@ On the hottest afternoons every air conditioner works hardest at the same time, 
 Meltline is an interactive simulator for that decision:
 
 1. **See the day.** It opens on September 6, 2022, the day California set its all-time record for electricity demand. A Sacramento school peaks at 282 kW at 2 PM.
-2. **Try it yourself.** Paint which hours the tank freezes and melts, and see your own peak.
-3. **See Meltline's plan.** The tank freezes and melts hour by hour, and the peak drops to 215 kW.
-4. **Change the goal.** Lower my peak, help the grid (4 to 9 PM), or cut carbon.
-5. **Question it.** "Can I trust this?" shows how the forecast does on heat it never saw, and every assumption.
+2. **Try it yourself.** Test the naive timer and watch it rebound into a new 286 kW peak, or paint your own freeze and melt hours. Hours the physics refuses are hatched, with the reason.
+3. **Apply Meltline's plan.** The schedule snaps into place, the curve shifts, and the peak drops to 215 kW (−24%). Hover any hour and the chart, schedule and tank gauge follow.
+4. **Change the goal.** Minimize the building peak, help the grid (−44% during 4 to 9 PM), or cut carbon.
+5. **Question it.** "Can I trust this?" separates the AI forecast from the non-AI optimizer, shows forecast error (MAE and RMSE with 95% intervals) on heat it never saw, and lists every assumption.
 6. **Make it live.** Switch to tomorrow's forecast in Perth, Buenos Aires, Singapore, Phoenix or Sacramento.
 
 ## Results

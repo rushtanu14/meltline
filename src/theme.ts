@@ -29,5 +29,3 @@ export const focus = { width: 2, offset: 2, color: color.ink } as const
 // Thermal Tank Gauge: 0% melted at the bottom to 100% frozen at the top, lit in 5% segments.
 export const gauge = { segments: 20, gap: 3, ticks: [0, 25, 50, 75, 100] } as const
 
-// Outside-air ramp: neutral until the afternoon heat, then amber to crimson. Offsets are shares of the day's range.
-export const heatRamp = [[0, color.baseline], [0.5, color.ink2], [0.72, color.peak], [1, color.peakHot]] as const
