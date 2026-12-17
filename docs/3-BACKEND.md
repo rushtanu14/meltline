@@ -135,13 +135,13 @@ https://api.open-meteo.com/v1/forecast?latitude=-31.95&longitude=115.86
 - For `coolKwPlus2C`, add 2 °C to every temperature and 1 °C to wet bulb, then predict again.
 - Cities: Perth, Buenos Aires, Singapore, Phoenix, Sacramento. None uses daylight saving between Dec 26 and Jan 13, so clock time equals standard time. Adding a city that does needs a one-hour fix.
 - Always label it "the same Sacramento school, placed in this city".
-- Time out after 6 seconds, check for missing values, then fall back to `perth-saved.json`.
+- Time out after 6 seconds, check for missing values, then fall back to the forecast saved for that city in `proof/out/forecasts.json`.
 
 Tested December 17 for Perth: 186 kW with no tank, 154 kW with Meltline's plan.
 
 ## Hosting
 
-Public GitHub repo, deployed to GitHub Pages by one Actions workflow: install, test, build, publish. Set Vite's `base` to `/<repo name>/`. Load data with `import.meta.env.BASE_URL`, or the live site will 404.
+Public GitHub repo, deployed to GitHub Pages by one Actions workflow: install, test, build, publish. Set Vite's `base` to `/<repo name>/`. The data files are bundled into the JavaScript, so nothing else needs a path.
 
 Open-Meteo's free tier allows 10,000 calls a day, and Meltline makes one per city switch. Nothing is stored, tracked or sent anywhere else.
 

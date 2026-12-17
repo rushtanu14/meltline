@@ -33,12 +33,13 @@ Phone, under 720 px: one column in the order chart, tank, painter, scores, goal,
 
 ```
 src/
-  main.tsx  App.tsx  styles.css  copy.ts
-  engine/   types.ts  physics.ts  optimize.ts  predict.ts  worker.ts
-  data/     replay.ts  live.ts
-  ui/       DayChart.tsx  Tank.tsx  Painter.tsx  Scores.tsx  Controls.tsx  Trust.tsx
-public/data/  model.json  days.json  perth-saved.json
-tests/        engine.test.ts  predict.test.ts  live.test.ts  app.test.tsx
+  main.tsx  App.tsx  styles.css  format.ts
+  engine.ts   types, physics, optimizer, plan following, predictor (proof/check.mjs runs this same file)
+  live.ts     five cities, Open-Meteo forecast, saved fallback
+  worker.ts   runs optimize off the main thread
+  DayChart.tsx  Tank.tsx  Painter.tsx  Trust.tsx
+proof/out/    model.json  days.json  forecasts.json  golden.json  (bundled into the app)
+tests/        engine.test.ts  live.test.ts  app.test.tsx
 ```
 
 ## State
