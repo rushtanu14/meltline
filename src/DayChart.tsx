@@ -25,7 +25,8 @@ export function DayChart({ day, lines, hour, goal }: { day: Day; lines: Line[]; 
   const summary = lines.map((l) => { const p = peakOf(l.kw); return `${l.name} peaks at ${num(p.kw)} kW at ${clockLabel(p.clock)}` }).join('. ')
 
   return (
-    <figure className="chart">
+    <figure className="chart panel">
+      <figcaption className="panel-head"><span className="idx" aria-hidden="true">01</span><h2>Building power</h2><small>kW, hour by hour</small></figcaption>
       <div className="legend">
         {lines.map((l) => { const p = peakOf(l.kw); return (
           <span key={l.id}><svg width="22" height="10" aria-hidden="true"><line className={'l-' + l.id} x1="1" x2="21" y1="5" y2="5" /></svg>

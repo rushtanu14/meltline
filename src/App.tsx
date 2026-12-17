@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { followMarks, followPlan, hotter, isEvening, MATERIALS, optimize, score, type Day, type Goal, type Mark, type Material, type Plan, type Score, type Tank } from './engine'
 import { CITIES, loadLive, model, type City } from './live'
 import daysJson from '../proof/out/days.json'
@@ -6,6 +6,7 @@ import { DayChart, type Line } from './DayChart'
 import { Painter } from './Painter'
 import { TankView } from './Tank'
 import { Trust } from './Trust'
+import { Scan } from './Scan'
 import { clockLabel, num } from './format'
 
 const REPLAY = daysJson as Day[], MAX = model.maxKw, EMPTY: Mark[] = Array(24).fill(0)
@@ -15,6 +16,9 @@ const METRIC = {
   co2: { key: 'co2Kg', unit: 'kg CO₂', name: 'carbon', button: 'Cut carbon' },
 } as const
 const isCity = (id: string): id is City => id in CITIES
+const ic = (d: string) => <svg className="ic" viewBox="0 0 16 16" aria-hidden="true"><path d={d} /></svg>
+const ARROW = 'M4 12 12 4M6.5 4H12v5.5', DOWN = 'M8 3v10M4 9l4 4 4-4', PLAY = 'M5 3.5v9l7.5-4.5z', PAUSE = 'M5.5 3.5v9M10.5 3.5v9'
+const pct = (v: number): CSSProperties => ({ '--p': `${v * 100}%` }) as CSSProperties
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 type State = { dayId: string; tank: Tank; goal: Goal; marks: Mark[]; brush: Mark; revealed: boolean; hour: number; playing: boolean; warmer: boolean }
@@ -84,18 +88,23 @@ export default function App() {
   )
   const top = (
     <header className="top">
-      <p className="brand"><svg width="18" height="22" viewBox="0 0 18 22" aria-hidden="true"><rect x="1" y="1" width="16" height="20" rx="3" fill="#fff" stroke="#2A78D6" strokeWidth="2" /><rect x="5" y="8" width="8" height="10" rx="1.5" fill="#BFD9F5" stroke="#2A78D6" /></svg>Meltline</p>
+      <p className="brand"><svg width="20" height="24" viewBox="0 0 20 24" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="21" rx="5" fill="none" stroke="currentColor" strokeOpacity=".55" /><rect className="core" x="6" y="8" width="8" height="11" rx="2.5" /></svg>Meltline</p>
       <div className="top-actions">{options}<Trust /></div>
     </header>
   )
-  const hero = (
+  const hero = (scan?: ReactNode) => (
     <section className="hero">
-      <h1>Beat the hottest day on the grid.</h1>
+      <div className="hero-copy">
+      <p className="eyebrow"><i aria-hidden="true" />Thermal storage · AI forecast</p>
+      <h1>Beat the <span className="hot">hottest day</span> on the grid.</h1>
       <p className="lede">Freeze the tank when power is easy. Melt it when the heat hits.</p>
       <p className="explain">On the hottest afternoons, air conditioning pushes buildings, and the grid, to their peak. A tank of phase-change material can store cold made at night and release it later. Meltline's neural net forecasts a school's cooling demand hour by hour, and its optimizer finds when to freeze and when to melt.</p>
+      <div className="hero-actions"><a className="cta" href="#plan-h">Try it<span className="btn-ic" aria-hidden="true">{ic(DOWN)}</span></a><small>Free · open source · runs in your browser</small></div>
+      </div>
+      {scan}
     </section>
   )
-  if (!day) return <main className="page">{top}{hero}<p className="loading" role="status">Loading the forecast for {CITIES[s.dayId as City]?.name}…</p></main>
+  if (!day) return <main className="page">{top}{hero()}<p className="loading" role="status">Loading the forecast for {CITIES[s.dayId as City]?.name}…</p></main>
 
   const actual = s.warmer ? hotter(day) : day
   const none = score(actual, actual.coolKw)
@@ -148,40 +157,43 @@ export default function App() {
   return (
     <main className="page">
       {top}
-      {hero}
+      {hero(<Scan tempC={actual.tempC} clock={actual.clock} place={day.place} hour={s.hour} />)}
+      <div className="status">
       <p className="day-note">
         {day.source === 'replay' ? `${day.label}, Sacramento, CA. Real weather and grid data, replayed.` : `The same Sacramento school, placed in ${day.place}. 9 PM tonight to 9 PM tomorrow, local time.`}
         {' '}<span className="sim">Simulated</span>
       </p>
       {notices.map((n) => <p key={n} className="notice" role="status">{n}</p>)}
+      </div>
 
       <div className="stage">
         <DayChart day={actual} lines={lines} hour={s.hour} goal={goal} />
         <TankView title={shown ? "Meltline's tank" : yours ? 'Your tank' : 'The tank'} frozen={tankPlan?.frozen ?? null} hour={s.hour} clock={actual.clock} tempC={actual.tempC} thickMm={s.tank.thickMm} />
       </div>
 
-      <section className="plan" aria-labelledby="plan-h">
-        <div className="row">
-          <h2 id="plan-h">Your plan</h2>
+      <section className="plan panel" aria-labelledby="plan-h">
+        <div className="panel-head">
+          <span className="idx" aria-hidden="true">03</span><h2 id="plan-h">Your plan</h2>
           <button type="button" className="link" onClick={() => dispatch({ type: 'marks', marks: timer })}>Try the usual timer</button>
           {painted && <button type="button" className="link" onClick={() => dispatch({ type: 'marks', marks: EMPTY })}>Clear</button>}
         </div>
         <Painter marks={s.marks} brush={s.brush} clock={actual.clock} trimmed={yours ? s.marks.map((m, h) => trimReason(m, yours, h)) : []}
           onMarks={(marks) => dispatch({ type: 'marks', marks })} onBrush={(brush) => dispatch({ type: 'brush', brush })} />
-        <div className="row play">
-          <button type="button" className="ghost" onClick={() => dispatch({ type: 'play', playing: !s.playing })}>{s.playing ? 'Pause' : 'Play the day'}</button>
+        <div className="play">
+          <button type="button" className="ghost" onClick={() => dispatch({ type: 'play', playing: !s.playing })}>{ic(s.playing ? PAUSE : PLAY)}{s.playing ? 'Pause' : 'Play the day'}</button>
           <label className="scrub"><span className="vh">Hour</span>
-            <input type="range" min={0} max={23} value={s.hour} aria-valuetext={clockLabel(actual.clock[s.hour])} onChange={(e) => dispatch({ type: 'hour', hour: Number(e.target.value) })} />
+            <input type="range" min={0} max={23} value={s.hour} style={pct(s.hour / 23)} aria-valuetext={clockLabel(actual.clock[s.hour])} onChange={(e) => dispatch({ type: 'hour', hour: Number(e.target.value) })} />
           </label>
           <output className="clock">{clockLabel(actual.clock[s.hour])}</output>
           <button type="button" className="primary" disabled={s.revealed && !working} onClick={() => dispatch({ type: 'reveal', play: !reducedMotion() })}>
-            {working && s.revealed ? 'Working it out…' : s.revealed ? "Showing Meltline's plan" : "Show Meltline's plan"}</button>
+            <span>{working && s.revealed ? 'Working it out…' : s.revealed ? "Showing Meltline's plan" : "Show Meltline's plan"}</span><span className="btn-ic" aria-hidden="true">{ic(ARROW)}</span></button>
         </div>
       </section>
 
-      <section className="results" aria-labelledby="goal-h">
-        <div className="row">
-          <h2 id="goal-h">Goal</h2>
+      <div className="duo">
+      <section className="results panel" aria-labelledby="goal-h">
+        <div className="panel-head">
+          <span className="idx" aria-hidden="true">04</span><h2 id="goal-h">Goal</h2>
           <div className="goals" role="radiogroup" aria-label="Goal">
             {(Object.keys(METRIC) as Goal[]).map((g) => {
               const off = g === 'co2' && !day.co2gPerKwh
@@ -202,11 +214,11 @@ export default function App() {
         </div>
       </section>
 
-      <section className="settings" aria-labelledby="set-h">
-        <h2 id="set-h">Tank settings</h2>
+      <section className="settings panel" aria-labelledby="set-h">
+        <div className="panel-head"><span className="idx" aria-hidden="true">05</span><h2 id="set-h">Tank settings</h2></div>
         <div className="controls">
           <label>Size <b>{num(s.tank.capKwh)} kWh</b>
-            <input type="range" min={200} max={1600} step={100} value={s.tank.capKwh} onChange={(e) => dispatch({ type: 'tank', tank: { capKwh: Number(e.target.value) } })} /></label>
+            <input type="range" min={200} max={1600} step={100} value={s.tank.capKwh} style={pct((s.tank.capKwh - 200) / 1400)} onChange={(e) => dispatch({ type: 'tank', tank: { capKwh: Number(e.target.value) } })} /></label>
           <label>Pack thickness
             <select value={s.tank.thickMm} onChange={(e) => dispatch({ type: 'tank', tank: { thickMm: Number(e.target.value) } })}>
               {[10, 20, 40, 60].map((t) => <option key={t} value={t}>{t} mm</option>)}</select>
@@ -218,9 +230,11 @@ export default function App() {
             Forecast was 2 °C too low</label>
         </div>
       </section>
+      </div>
 
       <footer className="foot">
-        <p>Simulated with NREL ComStock, Open-Meteo and CAISO data. PCM properties from Messenger et al. 2026. <a href="https://github.com/rushtanu14/meltline">Source code</a></p>
+        <p>Simulated with NREL ComStock, Open-Meteo and CAISO data. PCM properties from Messenger et al. 2026.</p>
+        <a href="https://github.com/rushtanu14/meltline">Source code {ic(ARROW)}</a>
       </footer>
     </main>
   )
