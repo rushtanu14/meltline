@@ -1,7 +1,7 @@
 // node proof/check.mjs   -> runs every check, prints the results table, writes out/golden.json
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import * as E from './engine.mjs'
+import * as E from '../src/engine.ts'
 const at = (f) => new URL('./out/' + f, import.meta.url), read = (f) => JSON.parse(fs.readFileSync(at(f)))
 const model = read('model.json'), days = read('days.json'), max = model.maxKw, tank = { capKwh: 800, thickMm: 20, mat: 'bio5' }
 for (const p of model.parity) assert.ok(Math.abs(E.predictKw(model, p.x) - p.kw) < 1e-6)
