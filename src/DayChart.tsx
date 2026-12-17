@@ -22,6 +22,8 @@ export function DayChart({ day, lines, hour, goal }: { day: Day; lines: Line[]; 
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (d) { e.preventDefault(); setHover((h) => Math.min(23, Math.max(0, (h ?? hour) + d))) }
   }
+  // The day's highest hour across every plan: the one spike that gets the peak colour.
+  const spike = lines.map((l) => { const kw = Math.max(...l.kw); return { kw, h: l.kw.indexOf(kw) } }).reduce((a, b) => (b.kw > a.kw ? b : a))
   const summary = lines.map((l) => { const p = peakOf(l.kw); return `${l.name} peaks at ${num(p.kw)} kW at ${clockLabel(p.clock)}` }).join('. ')
 
   return (
@@ -39,13 +41,19 @@ export function DayChart({ day, lines, hour, goal }: { day: Day; lines: Line[]; 
           onPointerMove={move} onPointerLeave={() => setHover(null)} onKeyDown={key} onBlur={() => setHover(null)}>
           {goal === 'grid' && evening.length > 0 && <g className="band">
             <rect x={x(evening[0]) - PW / 48} y={T} width={(evening.length * PW) / 24} height={PH} />
-            <text x={x(evening[0]) - PW / 48 + 6} y={T + 14}>4 to 9 PM</text>
+            <line x1={x(evening[0]) - PW / 48} x2={x(evening[0]) - PW / 48 + (evening.length * PW) / 24} y1={T} y2={T} />
+            <text x={x(evening[0]) - PW / 48 + 6} y={T + 14}>GRID PEAK 4–9 PM</text>
           </g>}
           {ticks.map((v) => <g key={v} className="tick"><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} /><text x={L - 8} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
           <text className="unit" x={L - 8} y={T - 10} textAnchor="end">kW</text>
           {day.clock.map((c, h) => h % 3 === 0 && <text key={h} className="xlab" x={x(h)} y={H - 8} textAnchor="middle">{clockLabel(c)}</text>)}
           <line className="playhead" x1={x(hour)} x2={x(hour)} y1={T} y2={T + PH} />
           {lines.map((l) => <polyline key={l.id} className={'l-' + l.id} points={l.kw.map((v, h) => `${x(h)},${y(v)}`).join(' ')} />)}
+          <g className="peak" aria-hidden="true">
+            <line x1={x(spike.h)} x2={x(spike.h)} y1={y(spike.kw) - 6} y2={y(spike.kw) - 14} />
+            <circle cx={x(spike.h)} cy={y(spike.kw)} r="4" />
+            <text x={x(spike.h)} y={y(spike.kw) - 19} textAnchor={spike.h < 6 ? 'start' : spike.h > 18 ? 'end' : 'middle'}>PEAK {num(spike.kw)} kW</text>
+          </g>
           {hover !== null && <g className="cross">
             <line x1={x(hover)} x2={x(hover)} y1={T} y2={T + PH} />
             {lines.map((l) => <circle key={l.id} className={'d-' + l.id} cx={x(hover)} cy={y(l.kw[hover])} r="4.5" />)}

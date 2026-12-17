@@ -149,7 +149,7 @@ export default function App() {
     <div className={'figure ' + cls}>
       <span className="fig-label">{label}</span>
       {p ? <><b className="fig-value">{num(val(p))} <small>{M.unit}</small></b>
-        <span className="fig-diff">{cls === 'none' ? (goal === 'peak' ? `at ${clockLabel(p.peakClock)}` : 'baseline') : Math.round(gain(p)) === 0 ? 'same as no tank' : `${num(Math.abs(gain(p)))} ${M.unit} ${gain(p) > 0 ? 'lower' : 'higher'}`}</span></>
+        <span className={'fig-diff' + (cls !== 'none' && Math.round(gain(p)) !== 0 ? (gain(p) > 0 ? ' down' : ' up') : '')}>{cls === 'none' ? (goal === 'peak' ? `at ${clockLabel(p.peakClock)}` : 'baseline') : Math.round(gain(p)) === 0 ? 'same as no tank' : `${num(Math.abs(gain(p)))} ${M.unit} ${gain(p) > 0 ? 'lower' : 'higher'}`}</span></>
         : <><b className="fig-value">–</b><span className="fig-diff">{empty}</span></>}
     </div>
   )
@@ -168,7 +168,7 @@ export default function App() {
 
       <div className="stage">
         <DayChart day={actual} lines={lines} hour={s.hour} goal={goal} />
-        <TankView title={shown ? "Meltline's tank" : yours ? 'Your tank' : 'The tank'} frozen={tankPlan?.frozen ?? null} hour={s.hour} clock={actual.clock} tempC={actual.tempC} thickMm={s.tank.thickMm} />
+        <TankView title={shown ? "Meltline's tank" : yours ? 'Your tank' : 'The tank'} frozen={tankPlan?.frozen ?? null} hour={s.hour} clock={actual.clock} tempC={actual.tempC} />
       </div>
 
       <section className="plan panel" aria-labelledby="plan-h">

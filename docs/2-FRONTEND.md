@@ -84,7 +84,7 @@ type State = {
 
 ## Look
 
-A calm instrument, not a dashboard. White surface, near-black text `#191919`, secondary text `#5C5C5C`, hairline rules `#DADADA`, no cards or shadows. Ice in the tank is `#BFD9F5` with a `#2A78D6` edge; liquid is white with the same edge. Type is Archivo (`@fontsource-variable/archivo`), with tabular numbers for every value. Type sizes: 40, 22, 16 and 14 px. Light mode only.
+Precision Grid Telemetry: dark instrument panels on `#0B0F17`, hairline `#1E293B` borders, no shadows, 6px radius on cards and 4px on controls. Each accent has one meaning: amber to crimson (`#F59E0B` to `#EF4444`) is grid strain and afternoon heat, cyan (`#06B6D4`/`#22D3EE`) is freezing the tank, emerald (`#10B981`) is Meltline's verified reduction. Your plan is indigo `#818CF8` and thinner; no tank is dashed slate. Type is Geist with JetBrains Mono and tabular numbers for every reading. Tokens live in `src/theme.ts`, mirrored in `src/styles.css`. Dark mode only.
 
 Motion: the playhead takes 12 seconds for a full day. Under `prefers-reduced-motion`, nothing autoplays and the scrubber still works.
 
