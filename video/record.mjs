@@ -2,7 +2,7 @@
 // The camera, spotlight, title cards, captions and cursor are a recorder-only layer injected into this browser page. None of it ships in the app.
 import fs from 'node:fs'; import { chromium } from 'playwright'; import { SCENES, OUT } from './script.mjs'
 const SRC = new URL('../src/', import.meta.url).pathname
-for (const f of fs.readdirSync(SRC)) if (fs.readFileSync(SRC + f, 'utf8').includes('rec-')) throw new Error(`recorder id leaked into src/${f}`)
+for (const f of fs.readdirSync(SRC).filter((f) => /\.(tsx?|css)$/.test(f))) if (fs.readFileSync(SRC + f, 'utf8').includes('rec-')) throw new Error(`recorder id leaked into src/${f}`)
 const URL_ = process.argv[2] ?? 'https://rushtanu14.github.io/meltline/', len = JSON.parse(fs.readFileSync(OUT + 'voice.json'))
 const FRAMES = OUT + 'frames/'; fs.rmSync(FRAMES, { recursive: true, force: true }); fs.mkdirSync(FRAMES, { recursive: true })
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000)), now = () => Date.now() / 1000
@@ -78,8 +78,9 @@ await p.evaluate(() => {
     if (!sels) return move(0, 0, 1, dur)
     const [x0, y0, x1, y1] = union(sels), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, dx = W / 2, dy = TOP + (H - TOP - BOT) / 2
     const k = Math.min(want, (W * 0.9) / (x1 - x0), ((H - TOP - BOT) * 0.95) / (y1 - y0))
-    move(dx - k * cx, dy - k * cy, k, dur)
-    drift = setTimeout(() => { const k2 = k * 1.035; move(dx - k2 * cx, dy - k2 * cy, k2, 11, 'cubic-bezier(.25,.6,.3,1)') }, dur * 1000) // slow push-in while holding
+    const sy = scrollY // the hero's CTA scrolls the page for real, so framing adds the scroll back
+    move(dx - k * cx, dy - k * cy + sy, k, dur)
+    drift = setTimeout(() => { const k2 = k * 1.035; move(dx - k2 * cx, dy - k2 * cy + sy, k2, 11, 'cubic-bezier(.25,.6,.3,1)') }, dur * 1000) // slow push-in while holding
   }
   window.recSpot = (sels, pad = 16) => {
     if (!sels) { spot.style.opacity = '0'; return }
@@ -121,17 +122,17 @@ const dialog = (js) => $((js) => document.querySelector('dialog').scrollTo({ top
 const ACT = {
   problem: [() => $(() => { const o = document.getElementById('rec-open'); o.classList.add('go'); setTimeout(() => o.classList.add('more'), 4300) }),
     () => $(() => { document.getElementById('rec-hold').remove(); document.getElementById('rec-open').style.opacity = '0' }),
-    () => cam(null, 1, 2.6)],
-  forecast: [async () => { await cam('.chart', 1.3); await spot('.chart') }, async () => { await sleep(0.4); await hourAt(17); await sleep(1.4); await spot(['.chart', '.kpi.peak']) }],
-  tank: [async () => { await leave(); await cam(['.tank', '.settings'], 1.15); await spot('.tank') }, async () => { await cam('.plan', 1.25); await spot('.cells', 12); await drag(5, 9) }],
+    async () => { await spot('.artifact', 14); await click('.seg.mini button:nth-child(1)'); await sleep(1.1); await click('.seg.mini button:nth-child(2)') }],
+  forecast: [async () => { await spot(null); await click('.cta-primary'); await hide(); await sleep(1.3); await cam('.chart', 1.3); await spot('.chart') }, async () => { await sleep(0.4); await hourAt(17); await sleep(1.4); await spot(['.chart', '.kpi.peak']) }],
+  tank: [async () => { await leave(); await cam(['.tank', '.settings'], 1.15); await spot('.tank') }, async () => { await cam('.plan', 1.25); await spot('.cells', 12); await sleep(1.7); await drag(5, 9) }],
   timer: [async () => { await spot('.presets', 10); await click('.presets .p-timer'); await sleep(0.4); await spot('.cells', 12) },
     async () => { await leave(); await cam(['.chart', '.kpis'], 1.2); await spot('.chart'); await sleep(1.6); await ring('.callout'); await sleep(2.2); await ring('.kpi.delta') },
-    async () => { await ring(null); await cam('.plan', 1.25); await spot('.cells', 12); await glide(...(await center('.cell[data-h="6"]'))); await sleep(2.2); await glide(...(await center('.cell[data-h="23"]'))) }],
+    async () => { await ring(null); await cam('.plan', 1.25); await spot('.cells', 12); await sleep(1.7); await glide(...(await center('.cell[data-h="6"]'))); await sleep(2.2); await glide(...(await center('.cell[data-h="23"]'))) }],
   plan: [async () => { await leave(); await spot('.presets', 10); await click('.presets .p-best'); await sleep(0.3); await spot('.cells', 12) },
     async () => { await hide(); await cam(['.chart', '.plan'], 1.05); await spot(['.chart', '.plan'], 14) },
     async () => { await spot(null); await cam(null, 1, 1.4); await setHour(5); await $(() => document.querySelector('.play .ghost').click()) },
     async () => { await cam('.kpis', 1.5); await spot(['.kpi.peak', '.kpi.delta'], 10) },
-    async () => { await pause(); await spot(null); await cam(null, 1, 1.2); await hourAt(8, 0.8); await hourAt(13, 1.1); await hourAt(17, 1.1) }],
+    async () => { await pause(); await spot(null); await cam(null, 1, 1.2); await sleep(1.3); await hourAt(8, 0.8); await hourAt(13, 1.1); await hourAt(17, 1.1) }],
   goals: [async () => { await leave(); await spot('.goals', 10); await sleep(1.2); await click('.goals button:nth-child(2)'); await sleep(0.5); await spot('.chart') },
     async () => { await hide(); await cam('.chart', 1.25); await sleep(3.6); await cam('.kpis', 1.5); await spot('.kpi.delta', 10) },
     async () => { await cam(null, 1, 1.4); await spot('.goals', 10); await sleep(1.6); await click('.goals button:nth-child(3)'); await sleep(0.6); await spot('.kpis', 10) }],
@@ -149,7 +150,7 @@ const ACT = {
 }
 const HOLD = { problem: 0.4, forecast: 0.8, tank: 0.4, timer: 1.0, plan: 1.2, goals: 0.9, physics: 1.0, trust: 0.4, live: 2.6, end: 2.6 }
 
-await cam('.chart', 1.35, 0) // the first shot, hidden behind the cold open
+await cam(null, 1, 0) // the first shot, the hero, hidden behind the cold open
 const shots = [], writes = [], cdp = await ctx.newCDPSession(p)
 cdp.on('Page.screencastFrame', (f) => {
   cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {})

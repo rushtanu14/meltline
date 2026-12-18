@@ -123,7 +123,7 @@ input[type='checkbox'] { width: 15px; height: 15px; margin: 0; accent-color: var
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-left: auto; font-size: 12px; color: var(--ink2); }
 .legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 1px; flex: none; }
-.plot { position: relative; flex: 1 1 auto; min-height: 220px; }
+.plot { position: relative; flex: 1 1 auto; min-height: 220px; user-select: none; }
 .plot svg { position: absolute; inset: 0; display: block; touch-action: pan-y; overflow: visible; }
 .plot svg:focus-visible { outline-offset: -2px; }
 .tick line { stroke: var(--hairline); }
