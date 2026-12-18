@@ -28,7 +28,7 @@ export function Trust({ tank }: { tank: Tank }) {
   return (
     <>
       <button type="button" className="ghost trust-open" onClick={() => dialog.current?.showModal()}>Can I trust this?</button>
-      <dialog ref={dialog} className="trust" aria-labelledby="trust-title" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
+      <dialog ref={dialog} id="trust" className="trust" aria-labelledby="trust-title" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
         <div className="trust-body">
           <header><h2 id="trust-title">Can I trust this?</h2><button type="button" className="ghost" onClick={() => dialog.current?.close()} autoFocus>Close</button></header>
           <p>Every number in Meltline is <b>simulated</b>. No real-world building measurements are used anywhere in the app.</p>

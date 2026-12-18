@@ -15,47 +15,47 @@ await p.addInitScript(() => {
   const add = () => { const s = document.createElement('style'); s.id = 'rec-hold'; s.textContent = '#root *,#root *::before,#root *::after{animation-play-state:paused!important}'; document.documentElement.append(s) }
   if (document.documentElement) add(); else new MutationObserver((_, o) => { if (document.documentElement) { o.disconnect(); add() } }).observe(document, { childList: true })
 })
-await p.goto(URL_); await p.waitForSelector('.figure'); await p.evaluate(() => document.fonts.ready)
+await p.goto(URL_); await p.waitForSelector('.kpis'); await p.evaluate(() => document.fonts.ready)
 
 await p.evaluate(() => {
-  const E = 'cubic-bezier(.65,0,.35,1)', SOFT = 'cubic-bezier(.32,.72,0,1)', MONO = 'ui-monospace,Menlo,monospace'
+  const E = 'cubic-bezier(.65,0,.35,1)', SOFT = 'cubic-bezier(.32,.72,0,1)', MONO = "'JetBrains Mono Variable',ui-monospace,Menlo,monospace"
   const css = document.createElement('style')
   css.textContent = `#rec-cam{position:relative;transform-origin:0 0}
-#rec-spot{position:absolute;z-index:6;pointer-events:none;border-radius:30px;opacity:0;box-shadow:0 0 0 1px rgb(255 255 255/.22),0 0 60px 6px rgb(139 188 246/.16),0 0 90px 4000px rgb(3 2 8/.6);transition:left 1.5s ${E},top 1.5s ${E},width 1.5s ${E},height 1.5s ${E},opacity .9s ${E}}
-#rec-layer{position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;pointer-events:none;overflow:hidden;font-family:'Archivo Variable',sans-serif;color:#f3f1f8}
+#rec-spot{position:absolute;z-index:6;pointer-events:none;border-radius:30px;opacity:0;box-shadow:0 0 0 1px rgb(255 255 255/.22),0 0 60px 6px rgb(34 211 238/.14),0 0 90px 4000px rgb(5 8 13/.6);transition:left 1.5s ${E},top 1.5s ${E},width 1.5s ${E},height 1.5s ${E},opacity .9s ${E}}
+#rec-layer{position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;pointer-events:none;overflow:hidden;font-family:'Geist Variable',sans-serif;color:#E2E8F0}
 #rec-layer *{pointer-events:none;box-sizing:border-box}
-#rec-layer .k{margin:0;font:500 15px/1 ${MONO};letter-spacing:.3em;text-transform:uppercase;color:#aba6be}
+#rec-layer .k{margin:0;font:500 15px/1 ${MONO};letter-spacing:.3em;text-transform:uppercase;color:#94A3B8}
 .rec-hot,.rec-cold{background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rec-sweep 7s linear infinite}
 .rec-hot{background-image:linear-gradient(100deg,#fcffa4,#fb9b06 22%,#ed6925 42%,#c0396a 60%,#fb9b06 80%,#fcffa4);filter:drop-shadow(0 0 46px rgb(237 105 37/.4))}
-.rec-cold{background-image:linear-gradient(100deg,#fff,#8bbcf6 25%,#338ced 45%,#d6e8ff 65%,#8bbcf6 85%,#fff);filter:drop-shadow(0 0 46px rgb(51 140 237/.45))}
+.rec-cold{background-image:linear-gradient(100deg,#fff,#22D3EE 25%,#06B6D4 45%,#cffafe 65%,#22D3EE 85%,#fff);filter:drop-shadow(0 0 46px rgb(6 182 212/.45))}
 @keyframes rec-sweep{to{background-position:-220% 0}}
 @keyframes rec-rise{from{opacity:0;transform:translateY(30px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes rec-in{from{opacity:0;transform:translateY(26px);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}
-#rec-open{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(55% 50% at 50% 50%,rgb(237 105 37/.2),transparent 70%),#050409;transition:opacity 1.6s ${E}}
+#rec-open{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(55% 50% at 50% 50%,rgb(237 105 37/.2),transparent 70%),#070A10;transition:opacity 1.6s ${E}}
 #rec-open>*{opacity:0}#rec-open.go>*{animation:rec-in 1.8s ${SOFT} both}#rec-open.go>b{animation:rec-rise 1.8s ${SOFT} .25s both,rec-sweep 7s linear infinite}
 #rec-open b{font-size:250px;line-height:.9;font-weight:750;font-stretch:125%;letter-spacing:-.045em}
 #rec-open .s{margin:0;font-size:32px;font-weight:500;opacity:0!important;transform:translateY(14px);transition:opacity 1.2s ${SOFT},transform 1.2s ${SOFT}}
 #rec-open.more .s{opacity:1!important;transform:none}
-#rec-card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:radial-gradient(60% 60% at 50% 50%,rgb(6 5 12/.5),rgb(6 5 12/.8));backdrop-filter:blur(18px);opacity:0;transition:opacity .6s ${E}}
+#rec-card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:radial-gradient(60% 60% at 50% 50%,rgb(7 10 16/.5),rgb(7 10 16/.82));backdrop-filter:blur(18px);opacity:0;transition:opacity .6s ${E}}
 #rec-card.on{opacity:1}
-#rec-card .n{font:500 16px/1 ${MONO};letter-spacing:.32em;color:#8bbcf6}
+#rec-card .n{font:500 16px/1 ${MONO};letter-spacing:.32em;color:#22D3EE}
 #rec-card b{font-size:92px;font-weight:700;font-stretch:122%;letter-spacing:-.03em;line-height:1;transform:translateY(18px) scale(.98);transition:transform 1.4s ${SOFT}}
 #rec-card.on b{transform:none}
-#rec-card i{display:block;width:0;height:2px;background:linear-gradient(90deg,transparent,#338ced,transparent);box-shadow:0 0 18px #338ced;transition:width 1.4s ${SOFT}}
+#rec-card i{display:block;width:0;height:2px;background:linear-gradient(90deg,transparent,#06B6D4,transparent);box-shadow:0 0 18px #06B6D4;transition:width 1.4s ${SOFT}}
 #rec-card.on i{width:420px}
-#rec-end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(55% 50% at 50% 46%,rgb(51 140 237/.18),transparent 70%),rgb(6 5 12/.82);backdrop-filter:blur(22px);opacity:0;transition:opacity 1.6s ${E}}
+#rec-end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(55% 50% at 50% 46%,rgb(6 182 212/.16),transparent 70%),rgb(7 10 16/.84);backdrop-filter:blur(22px);opacity:0;transition:opacity 1.6s ${E}}
 #rec-end.on{opacity:1}#rec-end.on>*{animation:rec-in 1.8s ${SOFT} both}#rec-end.on>b{animation:rec-rise 1.8s ${SOFT} .2s both,rec-sweep 7s linear infinite}#rec-end.on>span{animation-delay:.45s}#rec-end.on>em{animation-delay:.7s}
 #rec-end b{font-size:170px;font-weight:750;font-stretch:125%;letter-spacing:-.05em;line-height:.95}
-#rec-end span{font:500 30px/1 ${MONO};color:#8bbcf6}
-#rec-end em{font-style:normal;font-size:21px;color:#aba6be}
-#rec-ring{position:absolute;border-radius:16px;box-shadow:0 0 0 1.5px rgb(139 188 246/.85),0 0 44px rgb(51 140 237/.5);opacity:0;transition:all .9s ${E}}
+#rec-end span{font:500 30px/1 ${MONO};color:#22D3EE}
+#rec-end em{font-style:normal;font-size:21px;color:#94A3B8}
+#rec-ring{position:absolute;border-radius:16px;box-shadow:0 0 0 1.5px rgb(34 211 238/.85),0 0 44px rgb(6 182 212/.45);opacity:0;transition:all .9s ${E}}
 #rec-capwrap{position:absolute;left:0;right:0;bottom:0;height:210px;display:flex;align-items:flex-end;justify-content:center;padding:0 150px 60px;background:linear-gradient(180deg,transparent,rgb(4 3 9/.55) 42%,rgb(4 3 9/.88))}
 #rec-cap{max-width:1300px;text-align:center;font-size:31px;line-height:1.3;font-weight:500;text-shadow:0 2px 18px rgb(0 0 0/.75);transition:opacity .2s}
-#rec-chap{position:absolute;left:30px;bottom:16px;display:flex;align-items:center;gap:10px;font:500 12.5px/1 ${MONO};letter-spacing:.18em;text-transform:uppercase;color:#aba6be}
+#rec-chap{position:absolute;left:30px;bottom:16px;display:flex;align-items:center;gap:10px;font:500 12.5px/1 ${MONO};letter-spacing:.18em;text-transform:uppercase;color:#94A3B8}
 #rec-chap::before{content:'';width:7px;height:7px;border-radius:50%;background:#ff4b3e;box-shadow:0 0 8px #ff4b3e}
-#rec-prog{position:absolute;left:0;bottom:0;height:3px;width:0;background:linear-gradient(90deg,#338ced,#8bbcf6);box-shadow:0 0 14px #338ced;transition:width 1.4s ${E}}
-#rec-cursor{position:absolute;left:0;top:0;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:rgb(255 255 255/.94);box-shadow:0 0 0 6px rgb(255 255 255/.14),0 0 26px rgb(139 188 246/.85);opacity:0;transform:translate(1100px,560px)}
-.rec-ripple{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:2px solid #8bbcf6;animation:rec-rip .7s ${SOFT} forwards}
+#rec-prog{position:absolute;left:0;bottom:0;height:3px;width:0;background:linear-gradient(90deg,#06B6D4,#22D3EE);box-shadow:0 0 14px #06B6D4;transition:width 1.4s ${E}}
+#rec-cursor{position:absolute;left:0;top:0;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:rgb(255 255 255/.94);box-shadow:0 0 0 6px rgb(255 255 255/.14),0 0 26px rgb(34 211 238/.8);opacity:0;transform:translate(1100px,560px)}
+.rec-ripple{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:2px solid #22D3EE;animation:rec-rip .7s ${SOFT} forwards}
 @keyframes rec-rip{from{transform:scale(.6);opacity:.9}to{transform:scale(2.8);opacity:0}}`
   document.head.append(css)
   const root = document.getElementById('root'), cam = document.createElement('div'), spot = document.createElement('div')
@@ -109,42 +109,47 @@ async function drag(from, to) { // paints cells from..to one at a time, like a p
   await p.mouse.up()
 }
 const pick = async (sel, v) => { await glide(...(await center(sel)), 0.5); await p.selectOption(sel, v, { force: true }); await sleep(0.3) }
-const hourAt = async (h) => { const r = await rect('.plot svg'); await glide(r.x + r.w * ((44 + ((h + 0.5) * 664) / 24) / 720), r.y + r.h * 0.42) }
+// The chart's plot spans x = 44 .. W-14 in its own CSS px; k undoes the camera zoom.
+const hourAt = async (h, d) => { const [x, y] = await $((h) => { const s = document.querySelector('.plot svg'), r = s.getBoundingClientRect(), W = s.parentElement.offsetWidth, k = r.width / W; return [r.x + k * (44 + ((h + 0.5) * (W - 58)) / 24), r.y + r.height * 0.45] }, h); await glide(x, y, d) }
+const pause = () => $(() => { const b = document.querySelector('.play .ghost'); if (/pause/i.test(b.textContent)) b.click() })
 const leave = async () => { await hide(); await p.mouse.move(4, 4) }
 const setHour = (h) => $((h) => { const el = document.querySelector('.scrub input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(h)); el.dispatchEvent(new Event('input', { bubbles: true })) }, h)
 const ring = (sel) => (sel ? rect(sel).then((r) => $((r) => Object.assign(document.getElementById('rec-ring').style, { opacity: '1', left: r.x - 8 + 'px', top: r.y - 8 + 'px', width: r.w + 16 + 'px', height: r.h + 16 + 'px' }), r)) : $(() => { document.getElementById('rec-ring').style.opacity = '0' }))
 const dialog = (js) => $((js) => document.querySelector('dialog').scrollTo({ top: js, behavior: 'smooth' }), js)
-const later = (s, f) => sleep(s).then(f)
 
 // What happens on screen when each sentence starts. Indexes match the sentences in script.mjs.
 const ACT = {
   problem: [() => $(() => { const o = document.getElementById('rec-open'); o.classList.add('go'); setTimeout(() => o.classList.add('more'), 4300) }),
-    async () => { await $(() => { document.getElementById('rec-hold').remove(); document.getElementById('rec-open').style.opacity = '0' }); later(1.6, () => setHour(18)) },
-    () => cam('.hero', 1.1, 2.2)],
-  forecast: [async () => { await cam('.chart', 1.3); await spot('.chart') }, async () => { await sleep(0.4); await hourAt(17) }],
-  tank: [async () => { await leave(); await setHour(0); await cam('.stage', 1.1); await spot('.tank') }, async () => { await cam('.plan', 1.25); await spot('.cells', 12) }],
-  try: [async () => { await drag(0, 8); await click('.brush.b-1'); await drag(19, 23) },
-    async () => { await leave(); await cam('.chart', 1.3); await spot('.chart'); await sleep(1.6); await hourAt(0) },
-    async () => { await leave(); await cam('.plan', 1.25); await spot(['.cell[data-h="4"]', '.cell[data-h="8"]'], 10) }],
-  plan: [async () => { await spot('.play', 12); await click('.primary'); await $(() => document.querySelector('.play .ghost').click()); await setHour(1); await setHour(0) }, async () => { await hide(); await cam('.stage', 1.05); await spot('.stage', 14) },
-    async () => { await setHour(5); await $(() => document.querySelector('.play .ghost').click()); await spot('.tank') }, async () => { await cam('.figures', 1.45); await spot('.figure.best', 10) }],
-  goals: [async () => { await cam('.results', 1.2); await spot('.goals', 10); await sleep(1.6); await click('.goals button:nth-child(2)') },
-    async () => { await hide(); await cam('.chart', 1.25); await spot('.chart'); await sleep(4.2); await cam('.figures', 1.45); await spot('.figure.best', 10) },
-    async () => { await cam('.results', 1.2); await spot('.results'); await sleep(1.6); await click('.goals button:nth-child(3)'); await spot('.figure.best', 10) }],
-  physics: [async () => { await click('.goals button:nth-child(1)'); await cam('.duo', 1.1); await spot('.duo'); await sleep(1.6); await pick('.controls label:nth-child(2) select', '40') },
+    () => $(() => { document.getElementById('rec-hold').remove(); document.getElementById('rec-open').style.opacity = '0' }),
+    () => cam(null, 1, 2.6)],
+  forecast: [async () => { await cam('.chart', 1.3); await spot('.chart') }, async () => { await sleep(0.4); await hourAt(17); await sleep(1.4); await spot(['.chart', '.kpi.peak']) }],
+  tank: [async () => { await leave(); await cam(['.tank', '.settings'], 1.15); await spot('.tank') }, async () => { await cam('.plan', 1.25); await spot('.cells', 12); await drag(5, 9) }],
+  timer: [async () => { await spot('.presets', 10); await click('.presets .p-timer'); await sleep(0.4); await spot('.cells', 12) },
+    async () => { await leave(); await cam(['.chart', '.kpis'], 1.2); await spot('.chart'); await sleep(1.6); await ring('.callout'); await sleep(2.2); await ring('.kpi.delta') },
+    async () => { await ring(null); await cam('.plan', 1.25); await spot('.cells', 12); await glide(...(await center('.cell[data-h="6"]'))); await sleep(2.2); await glide(...(await center('.cell[data-h="23"]'))) }],
+  plan: [async () => { await leave(); await spot('.presets', 10); await click('.presets .p-best'); await sleep(0.3); await spot('.cells', 12) },
+    async () => { await hide(); await cam(['.chart', '.plan'], 1.05); await spot(['.chart', '.plan'], 14) },
+    async () => { await spot(null); await cam(null, 1, 1.4); await setHour(5); await $(() => document.querySelector('.play .ghost').click()) },
+    async () => { await cam('.kpis', 1.5); await spot(['.kpi.peak', '.kpi.delta'], 10) },
+    async () => { await pause(); await spot(null); await cam(null, 1, 1.2); await hourAt(8, 0.8); await hourAt(13, 1.1); await hourAt(17, 1.1) }],
+  goals: [async () => { await leave(); await spot('.goals', 10); await sleep(1.2); await click('.goals button:nth-child(2)'); await sleep(0.5); await spot('.chart') },
+    async () => { await hide(); await cam('.chart', 1.25); await sleep(3.6); await cam('.kpis', 1.5); await spot('.kpi.delta', 10) },
+    async () => { await cam(null, 1, 1.4); await spot('.goals', 10); await sleep(1.6); await click('.goals button:nth-child(3)'); await sleep(0.6); await spot('.kpis', 10) }],
+  physics: [async () => { await click('.goals button:nth-child(1)'); await spot('.settings'); await sleep(1.2); await pick('.controls label:nth-child(2) select', '40'); await sleep(0.6); await spot(['.kpis', '.settings']) },
     async () => { await pick('.controls label:nth-child(2) select', '20'); await spot('.controls label.check', 10) },
-    async () => { await click('.controls label.check input'); await spot('.figures', 12) }],
-  trust: [async () => { await click('.controls label.check input'); await hide(); await spot(null); await cam(null, 1, 1.6); await sleep(1.7); await click('.top-actions .ghost'); await top() },
-    async () => { await hide(); await $(() => document.querySelector('.trust table').scrollIntoView({ block: 'center', behavior: 'smooth' })); await sleep(0.9); await ring('.trust table') },
+    async () => { await click('.controls label.check input'); await sleep(0.6); await spot('.kpis', 10) }],
+  trust: [async () => { await click('.controls label.check input'); await hide(); await spot(null); await sleep(1.2); await click('.trust-open'); await top() },
+    async () => { await hide(); await sleep(0.4); await ring('.trust .split') },
+    async () => { await ring('.trust table.acc'); await sleep(3.4); await ring('.trust table:not(.acc)') },
     async () => { await ring(null); await dialog(4000) }],
-  live: [async () => { await dialog(0); await sleep(0.6); await click('.trust header .ghost'); await top(); await pick('.top-actions select', 'perth')
-    await p.waitForFunction(() => document.querySelector('.day-note')?.textContent.includes('Perth')); await hide(); await cam(['.scan', '.day-note'], 1.1); await spot('.scan') },
-    async () => { await spot('.play', 12); await cam('.plan', 1.15); await sleep(1.5); await click('.primary'); await hide(); await cam('.stage', 1.05); await spot('.chart') }],
+  live: [async () => { await dialog(0); await sleep(0.6); await click('.trust header .ghost'); await top(); await spot('.scenario', 10); await sleep(0.4); await click('.scenario .seg button:nth-child(2)')
+    await p.waitForFunction(() => document.querySelector('.day-note')?.textContent.includes('Perth'), null, { timeout: 30000 }); await hide(); await spot(['.scenario', '.scene'], 10) },
+    async () => { await spot('.presets', 10); await sleep(0.6); await click('.presets .p-best'); await hide(); await sleep(0.8); await spot(['.chart', '.kpis'], 12) }],
   end: [async () => { await spot(null); await cls('rec-end', 'on', true) }, async () => {}, async () => {}],
 }
-const HOLD = { problem: 0.4, forecast: 0.8, tank: 0.3, try: 1.0, plan: 1.4, goals: 0.9, physics: 1.0, trust: 0.4, live: 2.6, end: 2.6 }
+const HOLD = { problem: 0.4, forecast: 0.8, tank: 0.4, timer: 1.0, plan: 1.2, goals: 0.9, physics: 1.0, trust: 0.4, live: 2.6, end: 2.6 }
 
-await cam('.scan', 1.55, 0) // the first shot, hidden behind the cold open
+await cam('.chart', 1.35, 0) // the first shot, hidden behind the cold open
 const shots = [], writes = [], cdp = await ctx.newCDPSession(p)
 cdp.on('Page.screencastFrame', (f) => {
   cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {})

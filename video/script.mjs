@@ -13,20 +13,21 @@ export const SCENES = [
     ['Now add a tank of phase-change material: freeze it when power is easy, melt it to cool the building later.'],
     ['The hard part is deciding when.'],
   ]],
-  ['try', 'TRY IT YOURSELF', [
-    ['The usual timer freezes all night, then melts from 4 to 9 PM.', 'The usual timer freezes all night, then melts from four to nine p.m.'],
-    ['That makes a new peak at 9 PM: 286 kW, worse than no tank at all.', 'That makes a new peak at nine p.m. Two hundred eighty-six kilowatts, worse than no tank at all.'],
-    ['The striped hours did nothing. The tank was already full.'],
+  ['timer', 'THE NAIVE TIMER', [
+    ['Test the naive timer: freeze all night, then melt from 4 to 9 PM.', 'Test the naive timer. Freeze all night, then melt from four to nine p.m.'],
+    ['It rebounds into a new peak at 9 PM: 286 kW, worse than no tank at all.', 'It rebounds into a new peak at nine p.m. Two hundred eighty-six kilowatts, worse than no tank at all.'],
+    ['The hatched hours do nothing: by 1 AM the tank is full, and by 8 PM it is empty.', 'The hatched hours do nothing. By one a.m. the tank is full, and by eight p.m. it is empty.'],
   ]],
   ['plan', "MELTLINE'S PLAN", [
-    ["Now, Meltline's plan.", "Now, Meltline's plan."],
+    ["Now, apply Meltline's optimal plan.", "Now, apply Meltline's optimal plan."],
     ['Its optimizer searches every way the tank could freeze and melt, within the limits of the chiller and the packs.'],
     ['It waits until 3 AM, freezes through the cool morning, then melts all afternoon.', 'It waits until three a.m., freezes through the cool morning, then melts all afternoon.'],
     ["The peak drops to 215 kW. That's 24% lower.", "The peak drops to two hundred fifteen kilowatts. That's twenty-four percent lower."],
+    ['Hover any hour, and the chart, the schedule and the tank all follow.'],
   ]],
   ['goals', 'CHANGE THE GOAL', [
-    ['Change the goal to help the grid, and the plan changes.'],
-    ["It saves the cold for 4 to 9 PM, when California's grid is tightest, and cuts those hours by 118 kW.", "It saves the cold for four to nine p.m., when California's grid is tightest, and cuts those hours by a hundred eighteen kilowatts."],
+    ['Switch the goal to help the grid, and the demand slides out of the 4 to 9 PM window.', 'Switch the goal to help the grid, and the demand slides out of the four to nine p.m. window.'],
+    ["That's when California's grid is tightest. Those hours drop by 118 kW, or 44%.", "That's when California's grid is tightest. Those hours drop by a hundred eighteen kilowatts, or forty-four percent."],
     ['Cutting carbon is honest about a small win: 14 kg on this day.', 'Cutting carbon is honest about a small win. Fourteen kilograms, on this day.'],
   ]],
   ['physics', 'THE PHYSICS', [
@@ -36,8 +37,9 @@ export const SCENES = [
   ]],
   ['trust', 'CAN I TRUST IT?', [
     ['Can you trust it?'],
-    ['On the ten hottest days it never saw, the neural net beat simple baselines and boosted trees.'],
-    ['Every assumption and limit is listed, and every result is labeled as simulated.'],
+    ['The forecast is the AI. The schedule is exact math, not AI.'],
+    ['On the ten hottest days it never saw, the forecast misses by under 8 kW on average, and beats simple baselines and boosted trees.', 'On the ten hottest days it never saw, the forecast misses by under eight kilowatts on average, and beats simple baselines and boosted trees.'],
+    ['Every assumption is listed, and every result is labeled as simulated.'],
   ]],
   ['live', 'LIVE FORECAST', [
     ["It also plans tomorrow, from a live weather forecast."],

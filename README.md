@@ -6,7 +6,7 @@
 
 On the hottest afternoons every air conditioner works hardest at the same time, and buildings and the grid hit their limits together. A tank of phase-change material (PCM) can store cold made at night and release it later. The hard part is **when**: a simple timer can create a new, higher peak of its own.
 
-Meltline is an interactive simulator for that decision:
+Meltline is an interactive simulator for that decision. It opens on a hero with a live preview of the record day over original thermal map art (rendered by `video/hero-art.mjs`), then:
 
 1. **See the day.** It opens on September 6, 2022, the day California set its all-time record for electricity demand. A Sacramento school peaks at 282 kW at 2 PM.
 2. **Try it yourself.** Test the naive timer and watch it rebound into a new 286 kW peak, or paint your own freeze and melt hours. Hours the physics refuses are hatched, with the reason.

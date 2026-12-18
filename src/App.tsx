@@ -6,10 +6,11 @@ import { DayChart, type Callout, type Line, type PlanId } from './DayChart'
 import { Painter } from './Painter'
 import { TankView } from './Tank'
 import { Trust } from './Trust'
-import { clockLabel, num } from './format'
+import { clockLabel, num, spans } from './format'
+import { Hero } from './Hero'
 import { reducedMotion, useTween } from './motion'
 
-const REPLAY = daysJson as Day[], MAX = model.maxKw, EMPTY: Mark[] = Array(24).fill(0)
+const REPLAY = daysJson as Day[], MAX = model.maxKw, EMPTY: Mark[] = Array(24).fill(0), HEAT = REPLAY.find((d) => d.id === 'heatwave')!
 const GOALS = {
   peak: { key: 'peakKw', unit: 'kW', name: 'Peak', button: 'Minimize building peak', sub: (d: string, v: string) => `${d} to ${v} kW` },
   grid: { key: 'eveningKw', unit: 'kW', name: '4–9 PM peak', button: 'Help the grid', sub: (d: string) => `${d} during 4–9 PM` },
@@ -30,6 +31,7 @@ type Action =
   | { type: 'brush'; brush: Mark } | { type: 'view'; view: PlanId; play: boolean } | { type: 'hour'; hour: number } | { type: 'play'; playing: boolean }
   | { type: 'tick' } | { type: 'warmer'; warmer: boolean }
 const initial: State = { dayId: 'heatwave', lastCity: 'perth', tank: { capKwh: 800, thickMm: 20, mat: 'bio5' }, goal: 'peak', marks: EMPTY, brush: 1, view: 'yours', snap: 0, hour: 0, playing: false, warmer: false }
+const HERO_KEY = [HEAT.id, HEAT.source, initial.tank.capKwh, initial.tank.thickMm, initial.tank.mat].join('|') // the hero always shows the record day with the default tank
 function reducer(s: State, a: Action): State {
   switch (a.type) {
     case 'day': return { ...s, dayId: a.id, lastCity: isCity(a.id) ? a.id : s.lastCity, marks: EMPTY, view: 'yours', hour: 0, playing: false }
@@ -45,14 +47,6 @@ function reducer(s: State, a: Action): State {
   }
 }
 
-// Spans of hours where a plan freezes or melts, e.g. "3 AM to 10 AM".
-function spans(frozen: number[], clock: number[]) {
-  const span = (dir: number) => {
-    const hs = clock.flatMap((_, h) => ((frozen[h + 1] - frozen[h]) * dir > 0.005 ? [h] : []))
-    return hs.length ? `${clockLabel(clock[hs[0]])} to ${clockLabel((clock[hs[hs.length - 1]] + 1) % 24)}` : null
-  }
-  return { freeze: span(1), melt: span(-1) }
-}
 // Why a painted hour did nothing.
 function trimReason(m: Mark, plan: Plan, h: number) {
   if (m === 0 || Math.abs(plan.frozen[h + 1] - plan.frozen[h]) >= 0.005) return null
@@ -83,6 +77,8 @@ export default function App() {
   const [hover, setHover] = useState<number | null>(null)
   const [live, setLive] = useState<Partial<Record<City, Day>>>({})
   const [best, setBest] = useState<{ key: string; plans: Partial<Record<Goal, Plan>> } | null>(null)
+  const [heroPlans, setHeroPlans] = useState<Partial<Record<Goal, Plan>> | null>(null)
+  const got = (b: { key: string; plans: Partial<Record<Goal, Plan>> }) => { setBest(b); if (b.key === HERO_KEY) setHeroPlans((p) => p ?? b.plans) }
   const worker = useRef<Worker | null>(null), seq = useRef(0), busy = useRef(false)
 
   const day = isCity(s.dayId) ? live[s.dayId] : REPLAY.find((d) => d.id === s.dayId)
@@ -95,19 +91,19 @@ export default function App() {
   // Meltline's plans, one per goal, are worked out in a worker on every change, so applying one is instant. Only the latest request counts.
   useEffect(() => {
     if (!day) return
-    if (typeof Worker === 'undefined') { setBest({ key, plans: Object.fromEntries(goals.map((g) => [g, optimize(day, s.tank, MAX, g)])) }); return }
+    if (typeof Worker === 'undefined') { got({ key, plans: Object.fromEntries(goals.map((g) => [g, optimize(day, s.tank, MAX, g)])) }); return }
     if (busy.current) { worker.current?.terminate(); worker.current = null }
     const w = (worker.current ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })), id = ++seq.current
     busy.current = true
-    w.onmessage = (e: MessageEvent<{ id: number; plans: Partial<Record<Goal, Plan>> }>) => { if (e.data.id === seq.current) { busy.current = false; setBest({ key, plans: e.data.plans }) } }
+    w.onmessage = (e: MessageEvent<{ id: number; plans: Partial<Record<Goal, Plan>> }>) => { if (e.data.id === seq.current) { busy.current = false; got({ key, plans: e.data.plans }) } }
     w.postMessage({ id, day, tank: s.tank, maxKw: MAX, goals })
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const isLive = isCity(s.dayId)
   const header = (goalSwitch: ReactNode) => (
     <header className="top">
-      <h1 className="brand"><svg width="18" height="22" viewBox="0 0 20 24" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="21" rx="4" fill="none" stroke="currentColor" strokeOpacity=".55" /><rect className="core" x="6" y="8" width="8" height="11" rx="2" /></svg>
-        Meltline<span className="vh">: plan a thermal storage tank for the hottest day</span></h1>
+      <h2 className="brand"><svg width="18" height="22" viewBox="0 0 20 24" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="21" rx="4" fill="none" stroke="currentColor" strokeOpacity=".55" /><rect className="core" x="6" y="8" width="8" height="11" rx="2" /></svg>
+        Meltline<span className="vh"> simulator: plan a thermal storage tank for the hottest day</span></h2>
       <div className="scenario">
         <div className="seg" role="radiogroup" aria-label="Scenario">
           <button type="button" role="radio" aria-checked={!isLive} onClick={() => isLive && dispatch({ type: 'day', id: 'heatwave' })}>Replay</button>
@@ -121,7 +117,8 @@ export default function App() {
       <Trust tank={s.tank} />
     </header>
   )
-  if (!day) return <main className="app">{header(null)}<p className="loading" role="status">Loading tomorrow's forecast for {CITIES[s.dayId as City]?.name}…</p></main>
+  const hero = <Hero day={HEAT} plans={heroPlans} cities={Object.keys(CITIES).length} onReplay={() => isLive && dispatch({ type: 'day', id: 'heatwave' })} onLive={() => !isLive && dispatch({ type: 'day', id: s.lastCity })} />
+  if (!day) return <>{hero}<main className="app" id="simulator">{header(null)}<p className="loading" role="status">Loading tomorrow's forecast for {CITIES[s.dayId as City]?.name}…</p></main></>
 
   const actual = s.warmer ? hotter(day) : day
   const none = score(actual, actual.coolKw)
@@ -193,8 +190,9 @@ export default function App() {
   const caption = day.source === 'replay' ? `${day.label.split(':')[0]} · Sacramento school · ${num(none.peakKw)} kW uncontrolled peak`
     : `Tomorrow in ${day.place}, 9 PM to 9 PM local · Sacramento school model · ${num(none.peakKw)} kW uncontrolled peak`
 
-  return (
-    <main className="app">
+  return (<>
+    {hero}
+    <main className="app" id="simulator">
       {header(goalSwitch)}
       <section className="telemetry" aria-label="Scenario and live results">
         <div className="scene">
@@ -252,5 +250,5 @@ export default function App() {
         <a href="https://github.com/rushtanu14/meltline">Source code {ic(ARROW)}</a>
       </footer>
     </main>
-  )
+  </>)
 }
