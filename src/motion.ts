@@ -11,8 +11,9 @@ export function useTween(target: number[], ms = 300) {
     if (a.length !== target.length || reducedMotion() || typeof requestAnimationFrame !== 'function') { from.current = target; setNow(target); return }
     const t0 = performance.now()
     let raf = 0
-    const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3
+    const step = () => {
+      // One clock for start and progress: a rAF timestamp can predate t0, and a negative k flings the cubic far past the start.
+      const k = Math.min(1, (performance.now() - t0) / ms), e = 1 - (1 - k) ** 3
       from.current = target.map((b, i) => a[i] + (b - a[i]) * e); setNow(from.current)
       if (k < 1) raf = requestAnimationFrame(step)
     }
