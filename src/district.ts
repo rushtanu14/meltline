@@ -179,7 +179,7 @@ export function tips(s: Scan): Tip[] {
   else {
     const kinds = (Object.values(s.plans) as KindPlan[]).filter((p) => p.worth).sort((a, b) => floorOf(s, b.kind) - floorOf(s, a.kind))
     const top = kinds[0], sp = top && spans(top.plan.frozen, w.clock)
-    if (sp?.freeze && sp.melt) out.push({ tone: 'do', title: `Freeze ${sp.freeze}, melt ${sp.melt}`, body: `${kindLabel(top.kind)}s are ${Math.round((floorOf(s, top.kind) / s.floorM2) * 100)}% of the floor space here. Following this, the district's ${clockLabel(s.peakClock)} peak drops ${(cut * 100).toFixed(0)}%, from ${mw(s.basePeak)} to ${mw(s.planPeak)}.` })
+    if (sp?.freeze && sp.melt) out.push({ tone: 'do', title: `Freeze ${sp.freeze}, melt ${sp.melt}`, body: `${kindLabel(top.kind)}s are ${Math.round((floorOf(s, top.kind) / s.floorM2) * 100)}% of the floor space here. Their schedule sets the district peak, so start here.` })
     const big = [...s.buildings].sort((a, b) => b.cutKw - a.cutKw).slice(0, 3).filter((b) => b.cutKw > 0)
     if (big.length) out.push({ tone: 'do', title: `Start with ${big.length === 1 ? 'one building' : `these ${big.length} buildings`}`, body: big.map((b) => `${placeName(b)}: −${num(b.cutKw)} kW with a ${num(b.tankKwh)} kWh tank`).join('. ') + '.' })
     const night = w.tempC.indexOf(tMin), day = w.tempC.indexOf(tMax), ratio = copFreeze(tMin, 'bio5') / copCool(tMax)

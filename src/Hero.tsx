@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { score, type Day, type Goal, type Plan } from './engine'
 import { clockLabel, num, spans } from './format'
 import { reducedMotion, useSize, useTween } from './motion'
@@ -7,12 +7,36 @@ const REPO = 'https://github.com/rushtanu14/meltline'
 const L = 6, R = 46, T = 30, B = 24 // preview plot margins in CSS px; kW labels sit on the right
 
 type Props = { day: Day; plans: Partial<Record<Goal, Plan>> | null; onReplay: () => void }
+const SECTIONS = [['city', 'City scan'], ['simulator', 'Building lab']] as const
+
+// One slim sticky bar for the whole page; the link for the section on screen is marked current.
+export function SiteNav() {
+  const [on, setOn] = useState('top')
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setOn(e.target.id)), { rootMargin: '-45% 0px -50% 0px' })
+    for (const id of ['top', 'city', 'simulator']) { const el = document.getElementById(id); if (el) io.observe(el) }
+    return () => io.disconnect()
+  }, [])
+  return (
+    <header className="site-nav">
+      <a className="skip" href="#city">Skip to the city scan</a>
+      <nav className="nav-in" aria-label="Meltline">
+        <a className="wordmark" href="#top"><svg className="mark" width="14" height="17" viewBox="0 0 20 24" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="21" rx="4" fill="none" stroke="currentColor" strokeOpacity=".55" strokeWidth="2" /><rect className="core" x="6" y="8" width="8" height="11" rx="2" /></svg>Meltline</a>
+        <div className="nav-links">
+          {SECTIONS.map(([id, label]) => <a key={id} href={'#' + id} aria-current={on === id ? 'location' : undefined}>{label}</a>)}
+          <a href={REPO + '#how-the-ai-is-used'} target="_blank" rel="noreferrer">How it works</a>
+        </div>
+      </nav>
+    </header>
+  )
+}
 
 // The landing hero: the story on the left, a live preview of the record day on the right. Every number comes from the same engine as the simulator.
 export function Hero({ day, plans, onReplay }: Props) {
   const id = useId(), plot = useRef<HTMLDivElement>(null), [W, H] = useSize(plot, [520, 210])
   const total = (kw: number[]) => kw.map((k, h) => k + day.otherKw[h])
-  const none = score(day, day.coolKw), base = total(day.coolKw), best = plans?.peak ?? null, melt = best ? total(best.coolKw) : null, grid = plans?.grid ?? null
+  const none = score(day, day.coolKw), base = total(day.coolKw), best = plans?.peak ?? null, melt = best ? total(best.coolKw) : null
   const [mode, setMode] = useState<'none' | 'best'>('best')
   const [hour, setHour] = useState(() => base.indexOf(Math.max(...base)))
   const show = mode === 'best' && best ? best : none
@@ -30,33 +54,15 @@ export function Hero({ day, plans, onReplay }: Props) {
 
   return (
     <section className="hero" id="top" aria-labelledby={id + 'h'}>
-      <a className="skip" href="#city">Skip to the city scan</a>
-      <nav className="hero-nav" aria-label="Meltline">
-        <a className="wordmark" href="#top"><span className="thermal-dot" aria-hidden="true" />Meltline</a>
-        <div className="hero-links">
-          <a href="#city">City scan</a>
-          <a href="#simulator">Building lab</a>
-          <a href={REPO + '#how-the-ai-is-used'} target="_blank" rel="noreferrer">How it works</a>
-          <button type="button" onClick={() => (document.getElementById('trust') as HTMLDialogElement | null)?.showModal()}>Can I trust this?</button>
-          <span className="pill">Simulation · Sept 6, 2022</span>
-        </div>
-      </nav>
-
       <div className="hero-grid">
         <div className="hero-story">
-          <p className="eyebrow"><span className="pulse" aria-hidden="true" />California record grid day · 116 °F Sacramento</p>
-          <h1 id={id + 'h'}><span className="cold">Freeze the night.</span> <span className="hot">Shave the afternoon peak.</span></h1>
+          <p className="eyebrow">California record grid day · 116 °F Sacramento</p>
+          <h1 id={id + 'h'}><span>Freeze the night.</span> <span className="h1-2">Shave the afternoon peak.</span></h1>
           <p className="lede">When every AC runs flat out at 4 PM, the grid strains. Test your own phase-change cooling schedule, or let Meltline's neural forecast and optimizer cut peak demand by {best ? cut(none.peakKw, best.peakKw).slice(1) : '…'}.</p>
           <div className="cta">
             <a className="cta-primary" href="#city">Scan a city in 3D<span className="cta-ic" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></svg></span></a>
             <button type="button" className="cta-ghost" onClick={() => go(onReplay)}>Open the building lab</button>
           </div>
-          <dl className="proof">
-            <div><dt>{best ? cut(none.peakKw, best.peakKw) : '…'} building peak</dt><dd>{num(none.peakKw)} → {best ? num(best.peakKw) : '…'} kW</dd></div>
-            <div><dt>4–9 PM grid strain cut</dt><dd>{grid ? cut(none.eveningKw, grid.eveningKw) : '…'}</dd></div>
-            <div><dt>Black-box AI control: the schedule is deterministic math</dt><dd>0%</dd></div>
-          </dl>
-          <p className="hero-note">Simulated browser model · No real-world measurements</p>
         </div>
 
         <figure className="artifact" aria-label="Preview of the record day">
@@ -75,8 +81,6 @@ export function Hero({ day, plans, onReplay }: Props) {
             aria-valuetext={`${at}: uncontrolled ${num(base[hour])} kW${melt ? `, Meltline ${num(melt[hour])} kW` : ''}`} onPointerMove={pick} onPointerDown={pick} onKeyDown={step}>
             <svg width={W} height={H} aria-hidden="true">
               <defs>
-                <linearGradient id={id + 'w'} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#FB7185" /><stop offset=".55" stopColor="#F59E0B" /></linearGradient>
-                <linearGradient id={id + 'c'} x1="0" x2="1" y1="0" y2="0"><stop offset=".15" stopColor="#22D3EE" /><stop offset=".75" stopColor="#10B981" /></linearGradient>
                 <clipPath id={id + 'below'}><path d={`M${x(0)},${y(0)} L${pts(base)} L${x(23)},${y(0)}Z`} /></clipPath>
                 <clipPath id={id + 'above'}><path d={`M${x(0)},0 L${pts(base)} L${x(23)},0Z`} /></clipPath>
               </defs>
@@ -86,8 +90,8 @@ export function Hero({ day, plans, onReplay }: Props) {
                 <polygon className="shaved" clipPath={`url(#${id}below)`} points={pts(base) + ' ' + pts(melt).split(' ').reverse().join(' ')} />
                 <polygon className="added" clipPath={`url(#${id}above)`} points={pts(base) + ' ' + pts(melt).split(' ').reverse().join(' ')} />
               </>}
-              <polyline className="ln warm" pathLength={1} points={pts(base)} stroke={`url(#${id}w)`} />
-              {melt && <polyline className="ln cool" pathLength={1} points={pts(melt)} stroke={`url(#${id}c)`} />}
+              <polyline className="ln warm" points={pts(base)} />
+              {melt && <polyline className="ln cool" pathLength={1} points={pts(melt)} />}
               <circle className="dot warm" cx={x(hour)} cy={y(base[hour])} r="4" />
               {melt && <circle className="dot cool" cx={x(hour)} cy={y(melt[hour])} r="4" />}
             </svg>

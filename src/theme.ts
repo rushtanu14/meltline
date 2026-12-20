@@ -14,7 +14,7 @@ export const color = {
   freeze: '#06B6D4',
   freezeBright: '#22D3EE',
   optimized: '#10B981',
-  manual: '#818CF8', // "Your plan": validated against optimized on surface (CVD ΔE 19.9)
+  manual: '#E76624', // "Your plan": validated against optimized on surface (CVD ΔE 9.9, normal ΔE 28.3)
   baseline: '#64748B', // "No tank": context gray, always dashed
 } as const
 

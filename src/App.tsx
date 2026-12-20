@@ -5,20 +5,19 @@ import daysJson from '../proof/out/days.json'
 import { DayChart, type Callout, type Line, type PlanId } from './DayChart'
 import { Painter } from './Painter'
 import { TankView } from './Tank'
-import { Trust } from './Trust'
 import { clockLabel, num, spans } from './format'
-import { Hero } from './Hero'
+import { Hero, SiteNav } from './Hero'
 import CityScan from './CityScan'
 import { reducedMotion, useTween } from './motion'
 
 const REPLAY = daysJson as Day[], MAX = model.maxKw, EMPTY: Mark[] = Array(24).fill(0), HEAT = REPLAY.find((d) => d.id === 'heatwave')!
 const GOALS = {
-  peak: { key: 'peakKw', unit: 'kW', name: 'Peak', button: 'Minimize building peak', sub: (d: string, v: string) => `${d} to ${v} kW` },
+  peak: { key: 'peakKw', unit: 'kW', name: 'Peak', button: 'Lower peak', sub: (d: string, v: string) => `${d} to ${v} kW` },
   grid: { key: 'eveningKw', unit: 'kW', name: '4–9 PM peak', button: 'Help the grid', sub: (d: string) => `${d} during 4–9 PM` },
   co2: { key: 'co2Kg', unit: 'kg CO₂', name: 'Carbon', button: 'Cut carbon', sub: (d: string, v: string) => `${d} to ${v} kg` },
 } as const
 const NAMES: Record<PlanId, string> = { timer: 'Naive timer', yours: 'Your plan', best: 'Meltline' }
-const PRESETS: [PlanId, string][] = [['timer', 'Test naive timer'], ['yours', 'Your manual plan'], ['best', 'Apply Meltline optimal']]
+const PRESETS: [PlanId, string][] = [['timer', 'Naive timer'], ['yours', 'Your plan'], ['best', 'Meltline']]
 const isCity = (id: string): id is City => id in CITIES
 const ic = (d: string) => <svg className="ic" viewBox="0 0 16 16" aria-hidden="true"><path d={d} /></svg>
 const ARROW = 'M4 12 12 4M6.5 4H12v5.5', PLAY = 'M5 3.5v9l7.5-4.5z', PAUSE = 'M5.5 3.5v9M10.5 3.5v9'
@@ -26,16 +25,16 @@ const pct = (v: number): CSSProperties => ({ '--p': `${v * 100}%` }) as CSSPrope
 const val = (p: Score, g: Goal) => p[GOALS[g].key] ?? 0
 const signed = (v: number, unit = '') => `${Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : '±'}${num(Math.abs(v))}${unit}`
 
-type State = { dayId: string; lastCity: City; tank: Tank; goal: Goal; marks: Mark[]; brush: Mark; view: PlanId; snap: number; hour: number; playing: boolean; warmer: boolean }
+type State = { dayId: string; tank: Tank; goal: Goal; marks: Mark[]; brush: Mark; view: PlanId; snap: number; hour: number; playing: boolean; warmer: boolean }
 type Action =
   | { type: 'day'; id: string } | { type: 'tank'; tank: Partial<Tank> } | { type: 'goal'; goal: Goal } | { type: 'marks'; marks: Mark[] }
   | { type: 'brush'; brush: Mark } | { type: 'view'; view: PlanId; play: boolean } | { type: 'hour'; hour: number } | { type: 'play'; playing: boolean }
   | { type: 'tick' } | { type: 'warmer'; warmer: boolean }
-const initial: State = { dayId: 'heatwave', lastCity: 'perth', tank: { capKwh: 800, thickMm: 20, mat: 'bio5' }, goal: 'peak', marks: EMPTY, brush: 1, view: 'yours', snap: 0, hour: 0, playing: false, warmer: false }
+const initial: State = { dayId: 'heatwave', tank: { capKwh: 800, thickMm: 20, mat: 'bio5' }, goal: 'peak', marks: EMPTY, brush: 1, view: 'yours', snap: 0, hour: 0, playing: false, warmer: false }
 const HERO_KEY = [HEAT.id, HEAT.source, initial.tank.capKwh, initial.tank.thickMm, initial.tank.mat].join('|') // the hero always shows the record day with the default tank
 function reducer(s: State, a: Action): State {
   switch (a.type) {
-    case 'day': return { ...s, dayId: a.id, lastCity: isCity(a.id) ? a.id : s.lastCity, marks: EMPTY, view: 'yours', hour: 0, playing: false }
+    case 'day': return { ...s, dayId: a.id, marks: EMPTY, view: 'yours', hour: 0, playing: false }
     case 'tank': return { ...s, tank: { ...s.tank, ...a.tank } }
     case 'goal': return { ...s, goal: a.goal }
     case 'marks': return { ...s, marks: a.marks, view: 'yours' } // editing any schedule makes it yours
@@ -68,7 +67,7 @@ function Kpis({ k }: { k: Kpi }) {
       <div className="kpi eve"><span className="kpi-label">4–9 PM grid draw</span><b className="kpi-value">{num(eve)} <small>kWh</small></b>
         <span className="kpi-foot"><span className={'badge ' + tone(k.dEve)}>{signed(k.dEve, ' kWh')}</span>vs uncontrolled</span></div>
       <div className="kpi delta"><span className="kpi-label">Delta vs uncontrolled</span><b className={'kpi-value ' + tone(k.change)}>{signed(change, '%')}</b>
-        <span className="kpi-foot"><span className={'badge who ' + (k.view ?? 'none')}>{k.view ? NAMES[k.view] : 'No schedule'}</span>{G.name} {num(k.from)} → {num(to)} {G.unit}</span></div>
+        <span className="kpi-foot"><span className={'badge who ' + (k.view ?? 'none')}>{k.view ? NAMES[k.view] : 'No schedule'}</span>{k.goal === 'peak' ? 'vs uncontrolled' : `${G.name} ${num(k.from)} → ${num(to)} ${G.unit}`}</span></div>
     </div>
   )
 }
@@ -101,26 +100,20 @@ export default function App() {
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const isLive = isCity(s.dayId)
-  const header = (goalSwitch: ReactNode) => (
+  const header = (goalSwitch: ReactNode, action?: ReactNode) => (
     <header className="top">
-      <h2 className="brand"><svg width="18" height="22" viewBox="0 0 20 24" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="21" rx="4" fill="none" stroke="currentColor" strokeOpacity=".55" /><rect className="core" x="6" y="8" width="8" height="11" rx="2" /></svg>
-        Meltline<span className="vh"> simulator: plan a thermal storage tank for the hottest day</span></h2>
-      <div className="scenario">
-        <div className="seg" role="radiogroup" aria-label="Scenario">
-          <button type="button" role="radio" aria-checked={!isLive} onClick={() => isLive && dispatch({ type: 'day', id: 'heatwave' })}>Replay</button>
-          <button type="button" role="radio" aria-checked={isLive} onClick={() => !isLive && dispatch({ type: 'day', id: s.lastCity })}>Live forecast</button>
-        </div>
-        <select aria-label={isLive ? 'City' : 'Replay day'} value={s.dayId} onChange={(e) => dispatch({ type: 'day', id: e.target.value })}>
-          {isLive ? Object.entries(CITIES).map(([id, c]) => <option key={id} value={id}>Tomorrow in {c.name}</option>) : REPLAY.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-        </select>
-      </div>
+      {/* One picker for the day: replays and live forecasts are two groups of the same choice. */}
+      <select className="scenario" aria-label="Day to simulate" value={s.dayId} onChange={(e) => dispatch({ type: 'day', id: e.target.value })}>
+        <optgroup label="Replay a past day">{REPLAY.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</optgroup>
+        <optgroup label="Live forecast">{Object.entries(CITIES).map(([id, c]) => <option key={id} value={id}>Tomorrow in {c.name}</option>)}</optgroup>
+      </select>
       {goalSwitch}
-      <Trust tank={s.tank} />
+      {action}
     </header>
   )
-  const hero = <><Hero day={HEAT} plans={heroPlans} onReplay={() => isLive && dispatch({ type: 'day', id: 'heatwave' })} /><CityScan />
+  const hero = <><SiteNav /><Hero day={HEAT} plans={heroPlans} onReplay={() => isLive && dispatch({ type: 'day', id: 'heatwave' })} /><CityScan />
     <div className="lab-intro">
-      <p className="eyebrow"><span className="pulse" aria-hidden="true" />Building lab · one Sacramento school, hour by hour</p>
+      <p className="eyebrow">Building lab · one Sacramento school, hour by hour</p>
       <h2>Paint a freeze schedule. Then watch Meltline beat it.</h2>
       <p className="lede">Zoom in on a single building: replay the record heat day, test a naive timer, draw your own plan, and see exactly where the optimizer finds the extra kilowatts.</p>
     </div></>
@@ -141,8 +134,9 @@ export default function App() {
     <div className="seg goals" role="radiogroup" aria-label="Goal">
       {(Object.keys(GOALS) as Goal[]).map((g) => {
         const off = !goals.includes(g)
-        return <button key={g} type="button" role="radio" aria-checked={goal === g} disabled={off} title={off ? 'No grid carbon data for this city' : undefined}
-          onClick={() => dispatch({ type: 'goal', goal: g })}>{GOALS[g].button}<small>{off ? 'no carbon data' : goalSub(g)}</small></button>
+        // The result previews on hover or focus instead of repeating the KPI strip; aria-describedby still reads the hidden text.
+        return <button key={g} type="button" role="radio" aria-checked={goal === g} disabled={off} aria-describedby={'gh-' + g}
+          onClick={() => dispatch({ type: 'goal', goal: g })}>{GOALS[g].button}<span className="hint" id={'gh-' + g} aria-hidden="true">{off ? 'No grid carbon data for this city' : goalSub(g)}</span></button>
       })}
     </div>
   )
@@ -176,10 +170,9 @@ export default function App() {
     else story = `Meltline freezes from ${sp!.freeze}, when the grid's power is cleanest. ${d / val(none, goal) < 0.05 ? `The saving is small: ${num(d)} kg` : `Carbon down ${num(d)} kg`} on this day.`
     if (plan && s.warmer) story += ' The day ran 2 °C hotter than forecast, and the plan was made without knowing.'
   } else if (plan) {
-    const d = Math.round(gain(plan)), at = actual.clock.indexOf(plan.peakClock), who = NAMES[view]
-    const newPeak = goal === 'peak' && plan.frozen[at + 1] > plan.frozen[at] + 0.005
+    const d = Math.round(gain(plan)), who = NAMES[view] // a new peak is explained by the chart callout, so the story doesn't repeat it
     story = (view === 'timer' ? 'The naive timer freezes all night and melts from 4 to 9 PM. ' : '') +
-      (d < 0 ? `${who}'s ${M.name.toLowerCase()} is ${num(-d)} ${unit} higher than uncontrolled.${newPeak ? ` Freezing at ${clockLabel(plan.peakClock)} made a new peak.` : ''}`
+      (d < 0 ? `${who}'s ${M.name.toLowerCase()} is ${num(-d)} ${unit} higher than uncontrolled.`
         : d > 0 ? `${who} cuts the ${M.name.toLowerCase()} by ${num(d)} ${unit}.${view === 'yours' ? ' Can Meltline beat it?' : ''}` : `${who}'s ${M.name.toLowerCase()} is the same as uncontrolled.`)
   }
   const notices: string[] = []
@@ -193,16 +186,27 @@ export default function App() {
   const subj = plan ?? none, eve = eveKwh(total((plan ?? { coolKw: actual.coolKw }).coolKw)), eve0 = eveKwh(base)
   const kpi: Kpi = { view: plan ? view : null, peak: subj.peakKw, peakAt: subj.peakClock, dPeak: subj.peakKw - none.peakKw, eve, dEve: eve - eve0,
     change: ((val(subj, goal) - val(none, goal)) / val(none, goal)) * 100, goal, from: val(none, goal), to: val(subj, goal) }
-  const caption = day.source === 'replay' ? `${day.label.split(':')[0]} · Sacramento school · ${num(none.peakKw)} kW uncontrolled peak`
-    : `Tomorrow in ${day.place}, 9 PM to 9 PM local · Sacramento school model · ${num(none.peakKw)} kW uncontrolled peak`
+  const caption = `Sacramento school model · 24 hours from ${clockLabel(actual.clock[0])}${isLive ? ' local time' : ''}`
+  // The one promoted action: its preview names the day and goal it will run on, and what it gets there.
+  const bp = bestAll[goal], bsp = bp && spans(bp.frozen, actual.clock), bd = bp ? Math.round(((val(bp, goal) - val(none, goal)) / val(none, goal)) * 100) : 0
+  const action = (
+    <div className="act">
+      <button type="button" className="act-btn" aria-describedby="act-tip" onClick={() => dispatch({ type: 'view', view: 'best', play: !reducedMotion() })}>{ic(PLAY)}{view === 'best' ? "Replay Meltline's plan" : "Apply Meltline's plan"}</button>
+      <div className="act-tip" id="act-tip" role="tooltip">
+        <span className="tip-k">{day.source === 'replay' ? day.label.split(':')[0] : `Tomorrow in ${day.place}`} · {M.button}</span>
+        {bp ? <><b>{M.name} {num(val(none, goal))} → {num(val(bp, goal))} {unit}{bd < 0 ? <em> {bd}%</em> : null}</b>
+          <span>{bsp?.freeze ? `Freeze ${bsp.freeze} · melt ${bsp.melt}` : 'No freeze pays off on this day'}</span></> : <span>Working out Meltline's plan…</span>}
+      </div>
+    </div>
+  )
 
   return (<>
     {hero}
     <main className="app" id="simulator">
-      {header(goalSwitch)}
+      {header(goalSwitch, action)}
       <section className="telemetry" aria-label="Scenario and live results">
         <div className="scene">
-          <p className="day-note">{caption} <span className="sim">Simulated</span></p>
+          <p className="day-note">{caption}</p>
           {notices.map((n) => <p key={n} className="notice" role="status">{n}</p>)}
         </div>
         <Kpis k={kpi} />

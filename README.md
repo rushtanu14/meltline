@@ -41,8 +41,7 @@ The lab zooms in on one Sacramento school, hour by hour:
 2. **Try it yourself.** Test the naive timer and watch it rebound into a new 286 kW peak, or paint your own freeze and melt hours. Hours the physics refuses are hatched, with the reason.
 3. **Apply Meltline's plan.** The schedule snaps into place, the curve shifts, and the peak drops to 215 kW (−24%). Hover any hour and the chart, schedule and tank gauge follow.
 4. **Change the goal.** Minimize the building peak, help the grid (−44% during 4 to 9 PM), or cut carbon.
-5. **Question it.** "Can I trust this?" separates the AI forecast from the non-AI optimizer, shows forecast error (MAE and RMSE with 95% intervals) on heat it never saw, and lists every assumption.
-6. **Make it live.** Switch to tomorrow's forecast in Perth, Buenos Aires, Singapore, Phoenix or Sacramento.
+5. **Make it live.** Switch to tomorrow's forecast in Perth, Buenos Aires, Singapore, Phoenix or Sacramento.
 
 ## Results
 
