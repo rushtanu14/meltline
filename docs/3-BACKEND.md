@@ -152,3 +152,11 @@ Open-Meteo's free tier allows 10,000 calls a day, and Meltline makes one per cit
 3. No plan ever exceeds the no-tank peak, for all materials, sizes, thicknesses and goals.
 4. `loadLive` returns a saved day on timeout, bad JSON and missing values.
 5. One app test: paint, reveal, change goal, scores update.
+
+## City scan
+
+- **Buildings** (`src/places.ts`, `src/district.ts`): presets read `public/cities/<id>.json` (snapshots from `proof/save-cities.mjs`); a search asks all three Overpass servers at once and takes the first answer that parses as JSON (busy servers send HTML error pages with status 200). If none answers in 12 s, `CityMap` reads footprints and POIs out of the OpenFreeMap vector tiles instead.
+- **Typing**: amenity, healthcare, tourism, shop, office, then the `building` tag. `yes` and `commercial` become offices marked as guessed. Floors come from `building:levels`, else height / 3.5 m, else a default per use.
+- **Loads** (`proof/profiles.py` → `proof/out/types.json`): one MLP per type on ComStock Sacramento County totals, in W/m² of floor, with the same 11 inputs as the school model (`proof/feats.py`). Non-cooling load is a fixed weekday/weekend shape per type.
+- **Plans**: loads, tank size and the chiller limit all scale linearly with floor area, so each type is optimized once at 1,000 m² and scaled per building (`tests/district.test.ts` checks this). The tank is the smallest of 0.04 / 0.08 / 0.14 / 0.22 kWh/m² that reaches 85% of the best cut; a type is skipped when the cut is under 5% of its peak.
+- **Weather**: tomorrow's Open-Meteo forecast for the place (saved forecast for presets if offline), or the Sept 6, 2022 Sacramento record day (`proof/out/replay.json`).

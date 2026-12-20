@@ -6,10 +6,10 @@ import { reducedMotion, useSize, useTween } from './motion'
 const REPO = 'https://github.com/rushtanu14/meltline'
 const L = 6, R = 46, T = 30, B = 24 // preview plot margins in CSS px; kW labels sit on the right
 
-type Props = { day: Day; plans: Partial<Record<Goal, Plan>> | null; cities: number; onReplay: () => void; onLive: () => void }
+type Props = { day: Day; plans: Partial<Record<Goal, Plan>> | null; onReplay: () => void }
 
 // The landing hero: the story on the left, a live preview of the record day on the right. Every number comes from the same engine as the simulator.
-export function Hero({ day, plans, cities, onReplay, onLive }: Props) {
+export function Hero({ day, plans, onReplay }: Props) {
   const id = useId(), plot = useRef<HTMLDivElement>(null), [W, H] = useSize(plot, [520, 210])
   const total = (kw: number[]) => kw.map((k, h) => k + day.otherKw[h])
   const none = score(day, day.coolKw), base = total(day.coolKw), best = plans?.peak ?? null, melt = best ? total(best.coolKw) : null, grid = plans?.grid ?? null
@@ -30,10 +30,13 @@ export function Hero({ day, plans, cities, onReplay, onLive }: Props) {
 
   return (
     <section className="hero" id="top" aria-labelledby={id + 'h'}>
+      <a className="skip" href="#city">Skip to the city scan</a>
       <nav className="hero-nav" aria-label="Meltline">
         <a className="wordmark" href="#top"><span className="thermal-dot" aria-hidden="true" />Meltline</a>
         <div className="hero-links">
-          <a href={REPO + '#how-the-ai-is-used'} target="_blank" rel="noreferrer">How the optimizer works</a>
+          <a href="#city">City scan</a>
+          <a href="#simulator">Building lab</a>
+          <a href={REPO + '#how-the-ai-is-used'} target="_blank" rel="noreferrer">How it works</a>
           <button type="button" onClick={() => (document.getElementById('trust') as HTMLDialogElement | null)?.showModal()}>Can I trust this?</button>
           <span className="pill">Simulation · Sept 6, 2022</span>
         </div>
@@ -45,8 +48,8 @@ export function Hero({ day, plans, cities, onReplay, onLive }: Props) {
           <h1 id={id + 'h'}><span className="cold">Freeze the night.</span> <span className="hot">Shave the afternoon peak.</span></h1>
           <p className="lede">When every AC runs flat out at 4 PM, the grid strains. Test your own phase-change cooling schedule, or let Meltline's neural forecast and optimizer cut peak demand by {best ? cut(none.peakKw, best.peakKw).slice(1) : '…'}.</p>
           <div className="cta">
-            <button type="button" className="cta-primary" onClick={() => go(onReplay)}>Try the interactive replay<span className="cta-ic" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></svg></span></button>
-            <button type="button" className="cta-ghost" onClick={() => go(onLive)}>Compare live cities ({cities})</button>
+            <a className="cta-primary" href="#city">Scan a city in 3D<span className="cta-ic" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></svg></span></a>
+            <button type="button" className="cta-ghost" onClick={() => go(onReplay)}>Open the building lab</button>
           </div>
           <dl className="proof">
             <div><dt>{best ? cut(none.peakKw, best.peakKw) : '…'} building peak</dt><dd>{num(none.peakKw)} → {best ? num(best.peakKw) : '…'} kW</dd></div>

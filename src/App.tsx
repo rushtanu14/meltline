@@ -8,6 +8,7 @@ import { TankView } from './Tank'
 import { Trust } from './Trust'
 import { clockLabel, num, spans } from './format'
 import { Hero } from './Hero'
+import CityScan from './CityScan'
 import { reducedMotion, useTween } from './motion'
 
 const REPLAY = daysJson as Day[], MAX = model.maxKw, EMPTY: Mark[] = Array(24).fill(0), HEAT = REPLAY.find((d) => d.id === 'heatwave')!
@@ -117,7 +118,12 @@ export default function App() {
       <Trust tank={s.tank} />
     </header>
   )
-  const hero = <Hero day={HEAT} plans={heroPlans} cities={Object.keys(CITIES).length} onReplay={() => isLive && dispatch({ type: 'day', id: 'heatwave' })} onLive={() => !isLive && dispatch({ type: 'day', id: s.lastCity })} />
+  const hero = <><Hero day={HEAT} plans={heroPlans} onReplay={() => isLive && dispatch({ type: 'day', id: 'heatwave' })} /><CityScan />
+    <div className="lab-intro">
+      <p className="eyebrow"><span className="pulse" aria-hidden="true" />Building lab · one Sacramento school, hour by hour</p>
+      <h2>Paint a freeze schedule. Then watch Meltline beat it.</h2>
+      <p className="lede">Zoom in on a single building: replay the record heat day, test a naive timer, draw your own plan, and see exactly where the optimizer finds the extra kilowatts.</p>
+    </div></>
   if (!day) return <>{hero}<main className="app" id="simulator">{header(null)}<p className="loading" role="status">Loading tomorrow's forecast for {CITIES[s.dayId as City]?.name}…</p></main></>
 
   const actual = s.warmer ? hotter(day) : day
