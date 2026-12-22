@@ -26,7 +26,8 @@ export function mix(dir) {
       '[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=mono,asplit=2[vo][key]',
       `[2:a]lowpass=f=1800,aecho=0.8:0.55:220|440:0.3|0.2,loudnorm=I=-31:TP=-9,aresample=48000,afade=t=in:d=3,afade=t=out:st=${(end - 4).toFixed(2)}:d=4,aformat=sample_fmts=fltp:channel_layouts=mono[bed]`,
       '[bed][key]sidechaincompress=threshold=0.02:ratio=5:attack=30:release=600[duck]',
-      '[vo][duck]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]',
+      // Older Linux builds lack amix's normalize switch. Undo its two-track averaging before limiting.
+      '[vo][duck]amix=inputs=2:duration=first,volume=2,alimiter=limit=0.89[a]',
     ].join(';'), '-map', '[v]', '-map', '[a]',
     '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-profile:v', 'high', '-x264-params', 'aq-mode=3', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
     '-movflags', '+faststart', '-map_metadata', '-1', '-t', end.toFixed(3), OUT + 'meltline-demo.mp4')
