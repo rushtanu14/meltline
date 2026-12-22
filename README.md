@@ -2,7 +2,9 @@
 
 **Which buildings should freeze tonight?** Freeze a tank while power is easy. Melt it when the heat hits.
 
-**Try it:** https://rushtanu14.github.io/meltline/ (no sign-up, works offline after it loads)
+[Hosted app](https://rushtanu14.github.io/meltline/) · [Validation data](docs/validation.md) · [Review and regression checks](docs/review.md) · [Record a demo](video/README.md)
+
+For the version in this checkout, run the production preview below. Wait for **Offline replay ready** in the lab footer before disconnecting. The school, five downtowns, dated forecasts and both validation studies then work through a reload. A selectable 2D map replaces online tiles. Live weather, new city searches and 3D streets require connectivity.
 
 On the hottest afternoons every air conditioner works hardest at the same time, and buildings and the grid hit their limits together. A tank of phase-change material (PCM) can store cold made at night and release it later. The hard part is **when**: a simple timer can create a new, higher peak of its own.
 
@@ -10,17 +12,11 @@ Meltline answers that for a whole downtown, then lets you zoom in on one buildin
 
 ## City scan
 
-Search any city, or pick one of five downtowns. Meltline:
+Choose a downtown or search for a place. OpenStreetMap footprints within 450 m feed six Sacramento County building models. Meltline estimates cooling by type, adds the other loads, then simulates a schedule for each type and scales it to each building’s floor area. Choose **Record heat** for a repeatable comparison or **Tomorrow** for a forecast.
 
-1. **Reads every building** within 450 m from OpenStreetMap: its footprint, floors and what it's used for (office, shop, school, hotel, restaurant, clinic).
-2. **Forecasts each one's cooling** for tomorrow from the Open-Meteo forecast, with a neural network per building type trained on NREL ComStock's Sacramento County simulations.
-3. **Plans a tank for each type** with the same exact optimizer, picks the smallest tank that gets 85% of the benefit, and scales it to each building's floor area.
-4. **Shows it in 3D.** Buildings light up blue while they freeze and green while they melt; scrub or play the 24 hours. Color by plan, load, savings or type, and set heights to real height or peak kW.
-5. **Tells you what to do:** "Freeze 12 AM to 8 AM, melt 9 AM to 7 PM", the three buildings to start with, how much colder night air makes charging cheaper, and when to skip charging because tomorrow is mild.
+In the bundled Sacramento replay, the modeled daily maximum changes from **62.5 MW at 2 PM** to **46.6 MW at 2 AM** with 218.0 MWh of thermal storage. At the original 2 PM peak the planned load is 45.5 MW. Charging shifted the busiest hour. The hourly table compares the same instant across both plans. Advice uses the sum of all 24 hourly loads to distinguish peak reduction from electricity savings.
 
-On Sacramento's record day the 149 modeled buildings around the Capitol drop from 53.1 MW to 40.5 MW at 2 PM (−24%) with 189 MWh of tanks. Click any building for its own schedule and hour-by-hour load; the tables below the map list every type and the biggest wins.
-
-When the free OpenStreetMap servers are busy, Meltline reads the buildings out of the basemap's own vector tiles instead, and says so.
+The snapshot has 175 footprints, including the State Capitol. Of the 156 modeled buildings, 116 have an assumed use. **Test the district assumptions** lets you change that use, vary missing floor counts and compare the estimates with the original result. Try a 10 MWh storage limit. The planner selects whole tanks to reduce the simultaneous district peak and compares the result with largest-building-first and uncapped storage. It checks all combinations for up to 12 eligible sites. Above that size it uses a greedy search, keeping the best of that result, largest-first and no installation. This is a capacity scenario, not a cost quote.
 
 | Type | Peak cooling | Neural net, weeks never seen | Temperature line | Neural net, ten hottest days | Temperature line |
 |---|---|---|---|---|---|
@@ -38,25 +34,32 @@ Error is CV RMSE on hours each model never saw. Warehouses are left out: ComStoc
 The lab zooms in on one Sacramento school, hour by hour:
 
 1. **See the day.** It opens on September 6, 2022, the day California set its all-time record for electricity demand. A Sacramento school peaks at 282 kW at 2 PM.
-2. **Try it yourself.** Test the naive timer and watch it rebound into a new 286 kW peak, or paint your own freeze and melt hours. Hours the physics refuses are hatched, with the reason.
+2. **Try it yourself.** Test the naive timer and watch it rebound into a new 286 kW peak, or paint your own freeze and melt hours. A refused edit to an optimized plan keeps its exact targets. Valid edits replay the remaining hours from the new tank state.
 3. **Apply Meltline's plan.** The schedule snaps into place, the curve shifts, and the peak drops to 215 kW (−24%). Hover any hour and the chart, schedule and tank gauge follow.
-4. **Change the goal.** Minimize the building peak, help the grid (−44% during 4 to 9 PM), or cut carbon.
+4. **Change the goal.** Compare three separate schedules. The 24% cut is for the daily peak. Help the grid cuts the school’s 4–9 PM peak by 44% and leaves its daily peak at 282 kW. Cut carbon minimizes cooling emissions.
 5. **Make it live.** Switch to tomorrow's forecast in Perth, Buenos Aires, Singapore, Phoenix or Sacramento.
 
 ## Results
 
 The same 35,000 sq ft school with an 800 kWh tank of bio-based PCM, on September 6, 2022:
 
-| Plan | Highest hour | Highest hour, 4 to 9 PM | CO₂ |
+| Plan | Highest hour | Highest hour, 4 to 9 PM | Cooling CO₂ |
 |---|---|---|---|
 | No tank | 282 kW | 269 kW | 972 kg |
 | Usual timer (freeze from 9 PM, melt 4 to 9 PM) | **286 kW, worse than no tank** | 179 kW | 986 kg |
 | Meltline, goal "lower my peak" | **215 kW (24% lower)** | 215 kW | 973 kg |
 | Meltline, goal "help the grid" | 282 kW | **151 kW (44% lower)** | 959 kg |
-| Meltline, goal "cut carbon" | 282 kW | 269 kW | **958 kg** |
+| Meltline, goal "cut carbon" | 282 kW | 264 kW | **958 kg** |
 | Meltline's plan when the day runs 2 °C hotter than forecast | 235 kW (no tank: 296 kW) | | |
 
-**Everything is simulated.** No lab or field measurements are used anywhere in the app.
+These figures model one school. The peak plan raises cooling emissions slightly. The carbon plan reduces them by about 14 kg.
+
+### Inspect both experiments
+
+Use **How it works → Explore the validation results**. Each date displays the baseline and competing schedules.
+
+- **Sacramento** used recorded weather across 41 held-out simulated school days. Median peak reduction was 18.0%. With the same optimizer, the neural network beat the temperature model 35 times, tied three times and lost three times. July 13 is its largest loss. See the [daily results](proof/out/holdout.json).
+- **Orlando** used 720 hours of measured chilled-water demand and archived weather forecasts. Across 30 windows the simulated chiller’s median peak cut was 7.41% with the forecast plan, 7.28% with time-based demand, 0% with the capped timer and 13.10% with hindsight. The time-based model beat the forecast plan on 17 individual days. Only the cooling demand was metered. See [data, attribution and limitations](docs/validation.md).
 
 ## How the AI is used
 
@@ -71,29 +74,52 @@ The same 35,000 sq ft school with an 800 kWh tank of bio-based PCM, on September
   | **Meltline's neural net** | 16.4% | **12.8%** |
 
   Trees win in normal weeks; the net wins on extreme heat, which is what Meltline is for.
-- **Plan (not AI).** The freeze-and-melt plan comes from exact dynamic programming over 81 tank levels. It's checked against brute force and lands within 1 kW of a separate linear-programming solver.
+- **Plan (not AI).** The freeze-and-melt plan comes from exact dynamic programming over 81 tank levels. A five-hour case matches brute force. A separate 5 mm, 200-interval case gives 214.0 kW against a 213.0 kW linear-program benchmark.
 - **Physics.** Chiller efficiency falls as it gets hotter outside and as the fluid gets colder. PCM packs slow down as the frozen layer thickens. Material properties come from a 2026 ASME review (below).
 
 ## Run it
 
-```bash
+Use Node 24. The checked-in model, city data and evaluation results are sufficient for the app.
+
+```sh
 npm ci
-npm run dev      # http://127.0.0.1:5173/meltline/
-npm test         # predictor parity, golden numbers, physics limits, live fallback, city scan, app flow
+npm run dev                    # http://127.0.0.1:5173/meltline/
 npm run build
+npm run preview                # production app, including offline support
 ```
 
-Rebuild the data and model from scratch (needs [uv](https://docs.astral.sh/uv/)):
+### Verify a fresh checkout
 
-```bash
-./proof/fetch.sh && uv run proof/model.py && node proof/check.mjs && uv run proof/lp.py
-uv run proof/profiles.py              # one model per building type -> proof/out/types.json
-node proof/save-cities.mjs --fresh    # re-snapshot the preset downtowns -> public/cities/
+```sh
+npx playwright install chromium
+npm run verify
+python3 -B -m unittest discover -s proof -p test_metered.py
+npm ci --prefix video/tools
+npm test --prefix video/tools
 ```
+
+Verification runs lint, strict type checks, coverage, the read-only solver and geometry checks, a production build and Playwright. It requires at least 80% coverage for statements, branches, functions and lines, and checks each production script against a 500 kB limit. Browser tests exercise the 3D renderer with a local basemap and simulate a connection loss after installation. See [the demo guide](video/README.md) for recording and caption checks. A system Chrome installation is needed for the recorder.
+
+### Reproduce the model results
+
+The following commands need [uv](https://docs.astral.sh/uv/). Fetch inputs once. Training and regeneration write files in `proof/out`. Review their diff before accepting changes.
+
+```sh
+./proof/fetch.sh
+uv run proof/model.py
+uv run proof/metrics.py
+uv run proof/profiles.py
+uv run proof/holdout.py --check
+node proof/check.mjs                 # writes golden.json and local LP input
+uv run proof/lp.py
+python3 -B proof/metered.py --download --check
+```
+
+Use `uv run proof/holdout.py` to regenerate the school comparison deliberately. `node proof/save-cities.mjs --fresh` downloads and validates new geometry. Refreshing snapshots can change results. Recheck both peak hours and the building count before using a new pitch.
 
 ## How it's built
 
-React, TypeScript and Vite, with hand-written SVG and plain CSS. The 3D map is MapLibre GL over OpenFreeMap's dark style; colors and heights change through feature state, so scrubbing the hour never re-draws the tiles. There is no server: the models, the replay days, a saved forecast and a building snapshot for each preset city are bundled, the optimizer runs in a Web Worker, and searches go straight from the browser to Open-Meteo and OpenStreetMap's Overpass servers. It's hosted on GitHub Pages. Design notes: [MVP](docs/1-MVP.md), [frontend](docs/2-FRONTEND.md), [backend](docs/3-BACKEND.md).
+React, TypeScript and Vite, with hand-written SVG and plain CSS. The 3D map is MapLibre GL over OpenFreeMap’s dark style. Colors and heights change through feature state, so scrubbing the hour never re-draws the tiles. There is no server: the models, the replay days, a saved forecast and a building snapshot for each preset city are bundled, school and district planning run in separate workers with local recovery, and searches go straight from the browser to Open-Meteo and OpenStreetMap's Overpass servers. It's hosted on GitHub Pages. Design notes: [MVP](docs/1-MVP.md), [frontend](docs/2-FRONTEND.md), [backend](docs/3-BACKEND.md).
 
 ## Limits
 
@@ -116,4 +142,4 @@ React, TypeScript and Vite, with hand-written SVG and plain CSS. The 3D map is M
 - Grid demand and carbon: [CAISO Today's Outlook](https://www.caiso.com/todays-outlook)
 - PCM properties: Messenger et al., 2026, *Journal of Thermal Science and Engineering Applications* 18(12):120801, [doi.org/10.1115/1.4072008](https://doi.org/10.1115/1.4072008), CC BY 4.0
 
-Built with help from Claude Code (Anthropic) for code and writing. MIT licensed.
+Built with help from Claude Code (Anthropic) and Codex (OpenAI) for coding, testing, writing and demo production. The code is MIT licensed. See the [data licenses](docs/validation.md#sources) for the meter study.

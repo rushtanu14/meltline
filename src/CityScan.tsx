@@ -1,14 +1,16 @@
 // The city scan: pick a downtown, see every building's cooling load in 3D, and get a freeze/melt plan per building.
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ACTION_COLOR, LOAD_RAMP, NOT_MODELED, PROFILES, PROFILE_SOURCE, REPLAY, SAVE_RAMP, TYPE_GROUPS, actionAt, fromHourly, isKind, loadAt, mw, parseBuildings, placeName, planKinds,
-  scanDistrict, tips, type Building, type ColorMode, type Kind, type KindPlan, type OsmElement, type Scan, type Weather } from './district'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { ACTION_COLOR, LOAD_RAMP, NOT_MODELED, PROFILES, PROFILE_SOURCE, SAVE_RAMP, TYPE_GROUPS, actionAt, loadAt, mw, placeName,
+  tips, type ColorMode, type Kind, type KindPlan, type Scan } from './district'
 import { clockLabel, num, spans } from './format'
-import { fetchHourly, savedForecast, weatherRows } from './live'
-import { PLACES, geocode, loadBuildings, presetPlace, type Found, type Place, type PlaceId } from './places'
-import type { HeightMode } from './CityMap'
+import { PLACES, geocode, presetPlace, type Found, type Place, type PlaceId } from './places'
+import CityMap, { type HeightMode } from './CityMap'
+import { radioKeys } from './radio'
+import { DEFAULT_OPTIONS } from './districtPlanner'
+import { useDistrict } from './useDistrict'
+import { DistrictControls, HourlyTable } from './DistrictOptions'
+import './district.css'
 
-const CityMap = lazy(() => import('./CityMap'))
-type Status = { kind: 'idle' | 'loading' | 'ready' | 'error'; text: string }
 const MODES: { id: ColorMode; label: string; hint: string }[] = [
   { id: 'plan', label: 'Plan', hint: 'What each building does this hour: freeze, melt or rest' },
   { id: 'load', label: 'Load', hint: 'Cooling plus lights and plugs this hour, with no tank' },
@@ -27,87 +29,86 @@ const KIND_ICON: Record<Kind, string> = {
   health: 'M6 2.5h4V6h3.5v4H10v3.5H6V10H2.5V6H6z',
 }
 
-async function tomorrowFor(p: Place): Promise<Weather | null> {
-  try { return fromHourly((await fetchHourly(p.lat, p.lon)).w, `Tomorrow in ${p.name}`, 'forecast') } catch {
-    if (!p.preset) return null
-    const s = savedForecast(p.preset)
-    return fromHourly(weatherRows(s.raw, s.savedOn), `Tomorrow in ${p.name}`, 'saved', s.savedOn)
+function changeText(scan: Scan) {
+  const delta = ((scan.planPeak - scan.basePeak) / scan.basePeak) * 100
+  if (Math.abs(delta) < 1e-6) return 'Daily peak unchanged'
+  const text = Math.abs(delta) < 0.1 ? 'Under 0.1' : Math.abs(delta).toFixed(1)
+  return text + '% ' + (delta < 0 ? 'lower' : 'higher') + ' daily peak'
+}
+
+function watchNetwork(onChange: () => void) {
+  window.addEventListener('online', onChange)
+  window.addEventListener('offline', onChange)
+  return () => {
+    window.removeEventListener('online', onChange)
+    window.removeEventListener('offline', onChange)
   }
 }
 
 export default function CityScan() {
+  const online = useSyncExternalStore(watchNetwork, () => navigator.onLine)
   const root = useRef<HTMLElement>(null)
   const [near, setNear] = useState(false), [noGl, setNoGl] = useState(false)
   const [place, setPlace] = useState<Place>(presetPlace('sacramento'))
-  const [data, setData] = useState<{ key: string; buildings: Building[]; tomorrow: Weather | null; fromTiles?: boolean } | null>(null)
-  const [tiles, setTiles] = useState<{ key: string; tomorrow: Weather | null } | null>(null) // waiting on the basemap for buildings
-  const [record, setRecord] = useState(true) // open on the record day: a mild tomorrow leaves every tank idle
-  const [scan, setScan] = useState<Scan | null>(null)
-  const [status, setStatus] = useState<Status>({ kind: 'idle', text: 'Scroll here to load the city' })
+  const [record, setRecord] = useState(true)
+  const [options, setOptions] = useState(DEFAULT_OPTIONS)
+  const { scan, data, error, loading, retry, tilesFor, onTiles, weather } = useDistrict(near, place, record, noGl, options)
+  const searchId = useRef(0)
   const [hour, setHour] = useState(18), [playing, setPlaying] = useState(false), [peek, setPeek] = useState<number | null>(null)
   const [mode, setMode] = useState<ColorMode>('plan'), [height, setHeight] = useState<HeightMode>('real')
   const [selected, setSelected] = useState<number | null>(null)
   const [q, setQ] = useState(''), [found, setFound] = useState<Found[] | null>(null), [searchMsg, setSearchMsg] = useState('')
 
-  // Load nothing until the section is close: the map, the buildings and the forecast are all network work.
+  // Start planning and loading the interactive basemap only near the city section.
   useEffect(() => {
-    const el = root.current
+    const el = root.current?.querySelector('.city-stage')
     if (!el || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect() } }, { rootMargin: '600px 0px' })
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect() } })
     io.observe(el)
     return () => io.disconnect()
   }, [])
 
   useEffect(() => {
-    if (!near) return
-    let live = true
-    setStatus({ kind: 'loading', text: `Reading OpenStreetMap buildings in ${place.name}…` }); setSelected(null)
-    Promise.all([loadBuildings(place).catch(() => null), tomorrowFor(place)]).then(([els, tomorrow]) => {
-      if (!live) return
-      if (!els) { setTiles({ key: place.key, tomorrow }); setStatus({ kind: 'loading', text: 'OpenStreetMap servers are busy. Reading buildings from the map tiles…' }); return }
-      const buildings = parseBuildings(els)
-      if (!tomorrow) setRecord(true)
-      setData({ key: place.key, buildings, tomorrow })
-    }).catch((e: Error) => live && setStatus({ kind: 'error', text: e.message || 'Could not load this place.' }))
-    return () => { live = false }
-  }, [near, place])
-
-  // Plan each building type present (about 30 ms a type), then scale to every building. A beat of delay lets the status paint first.
-  useEffect(() => {
-    if (!data) return
-    const w = record || !data.tomorrow ? REPLAY : data.tomorrow
-    setStatus({ kind: 'loading', text: `Planning ${num(data.buildings.length)} buildings…` })
-    const t = setTimeout(() => {
-      const kinds = [...new Set(data.buildings.map((b) => b.use).filter(isKind))]
-      const s = scanDistrict(data.buildings, planKinds(kinds, w), w)
-      setScan(s); setHour(Math.max(0, s.baseKw.indexOf(s.basePeak)))
-      setStatus(data.buildings.length ? { kind: 'ready', text: '' } : { kind: 'error', text: 'OpenStreetMap has no buildings mapped here. Try a downtown.' })
-    }, 40)
-    return () => clearTimeout(t)
-  }, [data, record])
-
+    setPlaying(false)
+    setPeek(null)
+    if (scan) setHour(Math.max(0, scan.baseKw.indexOf(scan.basePeak)))
+  }, [scan])
   useEffect(() => { if (!playing) return; const t = setInterval(() => setHour((h) => (h + 1) % 24), 650); return () => clearInterval(t) }, [playing])
 
+  const clearResults = () => {
+    searchId.current++
+    setFound(null)
+    setSearchMsg('')
+  }
   const search = async (e: FormEvent) => {
     e.preventDefault()
-    const text = q.trim()
+    clearResults()
+    const text = q.trim(), id = searchId.current
     if (text.length < 2) { setSearchMsg('Type a city or neighborhood.'); return }
-    setSearchMsg('Searching…'); setFound(null)
-    try { const r = await geocode(text); setFound(r); setSearchMsg(r.length ? '' : `No place called “${text}”.`) } catch { setSearchMsg('Search is offline. Pick a preset city.') }
+    setSearchMsg('Searching…')
+    try {
+      const results = await geocode(text)
+      if (id !== searchId.current) return
+      setFound(results)
+      setSearchMsg(results.length ? '' : `No place called “${text}”.`)
+    } catch {
+      if (id === searchId.current) setSearchMsg('Search is offline. Pick a preset city.')
+    }
   }
-  const go = (p: Place) => { setFound(null); setSearchMsg(''); setScan(null); setData(null); setTiles(null); setPlace(p) }
-  const fromTiles = (key: string, els: OsmElement[]) => {
-    if (tiles?.key !== key) return
-    setTiles(null); if (!tiles.tomorrow) setRecord(true)
-    setData({ key, buildings: parseBuildings(els), tomorrow: tiles.tomorrow, fromTiles: true })
+  function go(p: Place) {
+    clearResults()
+    setQ('')
+    setSelected(null)
+    setOptions(DEFAULT_OPTIONS)
+    setPlace(p)
   }
-  useEffect(() => { if (noGl && tiles) setStatus({ kind: 'error', text: 'The free OpenStreetMap servers are busy and 3D is off, so there is no other source. Try again in a minute, or pick a preset.' }) }, [noGl, tiles])
 
   const tipList = useMemo(() => (scan ? tips(scan) : []), [scan])
   const kinds = useMemo(() => (scan ? (Object.values(scan.plans) as KindPlan[]).sort((a, b) => kindFloor(scan, b.kind) - kindFloor(scan, a.kind)) : []), [scan])
   const top = useMemo(() => (scan ? [...scan.buildings].filter((b) => b.cutKw > 0).sort((a, b) => b.cutKw - a.cutKw).slice(0, 8) : []), [scan])
   const sel = selected !== null && scan ? scan.buildings[selected] : null
   const w = scan?.weather, tMax = w ? Math.max(...w.tempC) : 0
+  const assumed = scan?.buildings.filter(b => b.kind && b.guessed).length
 
   return (
     <section className="city" id="city" ref={root} aria-labelledby="city-h">
@@ -115,53 +116,55 @@ export default function CityScan() {
         <div>
           <p className="eyebrow">City scan · OpenStreetMap × NREL ComStock</p>
           <h2 id="city-h">Which buildings should freeze tonight?</h2>
-          <p className="lede">Pick a downtown. Meltline types every building from OpenStreetMap, forecasts its cooling with a neural net trained on NREL's ComStock simulations, and plans when each one should freeze and melt.</p>
+          <p className="lede">Pick a downtown to simulate cooling and storage. Each building uses a model trained on Sacramento data. Test the missing building details and a shared storage limit below the map.</p>
         </div>
       </div>
 
       <div className={'city-stage' + (noGl ? ' no-gl' : '')}>
-        {near && !noGl ? <Suspense fallback={null}><CityMap scan={scan} mode={mode} height={height} hour={hour} selected={selected} onSelect={setSelected} center={[place.lon, place.lat]} placeKey={place.key} onNoGl={() => setNoGl(true)} tilesFor={tiles?.key ?? null} onTiles={fromTiles} /></Suspense> : null}
-        {noGl && <p className="city-nogl">3D needs WebGL, which this browser has turned off. Every number is in the tables below.</p>}
-        {status.kind !== 'ready' && <p className={'city-status ' + status.kind} role="status">{status.kind === 'loading' && <span className="spin" aria-hidden="true" />}{status.text}</p>}
-
+        {near && <CityMap scan={scan ?? null} mode={mode} height={height} hour={hour} selected={selected} onSelect={setSelected} center={[place.lon, place.lat]} placeKey={place.key} onNoGl={() => setNoGl(true)} tilesFor={tilesFor} onTiles={onTiles} />}
         <div className="glass city-find">
           <form onSubmit={search} role="search">
             <label className="vh" htmlFor="city-q">Search a city</label>
             <div className="find">
               {icon('M7 12.5a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11ZM11 11l3.5 3.5')}
-              <input id="city-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search any city" autoComplete="off" />
+              <input id="city-q" value={q} onChange={(e) => { clearResults(); setQ(e.target.value) }} placeholder="Search any city" autoComplete="off" />
               <button type="submit" className="find-go">Scan</button>
             </div>
           </form>
           {searchMsg && <p className="find-msg" role="status">{searchMsg}</p>}
           {found && found.length > 0 && <ul className="found">{found.map((f) => <li key={`${f.lat},${f.lon}`}><button type="button" onClick={() => go({ key: `${f.lat},${f.lon}`, name: f.name, area: f.where, lat: f.lat, lon: f.lon })}><b>{f.name}</b><small>{f.where}</small></button></li>)}</ul>}
           <div className="place-chips" role="group" aria-label="Preset downtowns">
-            {(Object.keys(PLACES) as PlaceId[]).map((id) => <button key={id} type="button" aria-pressed={place.key === id} onClick={() => place.key !== id && go(presetPlace(id))}>{PLACES[id].name}</button>)}
+            {(Object.keys(PLACES) as PlaceId[]).map((id) => <button key={id} type="button" aria-pressed={place.key === id} onClick={() => go(presetPlace(id))}>{PLACES[id].name}</button>)}
           </div>
-          <div className="seg mini wx" role="radiogroup" aria-label="Weather">
-            <button type="button" role="radio" aria-checked={!record} disabled={!!data && !data.tomorrow} onClick={() => setRecord(false)}>Tomorrow</button>
-            <button type="button" role="radio" aria-checked={record} onClick={() => setRecord(true)}>Record heat</button>
+          <div className="seg mini wx" role="radiogroup" onKeyDown={radioKeys} aria-label="Weather">
+            <button type="button" role="radio" aria-checked={!record} tabIndex={record ? -1 : 0} onClick={() => setRecord(false)}>{weather?.source === 'saved' || (!online && place.preset && weather?.source !== 'forecast') ? 'Saved forecast' : 'Tomorrow'}</button>
+            <button type="button" role="radio" aria-checked={record} tabIndex={record ? 0 : -1} onClick={() => setRecord(true)}>Record heat</button>
           </div>
+          {!scan && near && <div className={'city-status ' + (error ? 'error' : 'loading')} role="status">
+            {error ? <>{error}<button type="button" className="link" onClick={retry}>Retry district</button></> : <><span className="spin" aria-hidden="true" />{loading}</>}
+          </div>}
           {data?.fromTiles && <p className="wx-note">Buildings from the basemap tiles: OpenStreetMap's servers were busy.</p>}
-          {w && <p className="wx-note">{w.source === 'replay' ? `Sacramento's Sept 6, 2022 record day, applied here · ${tMax.toFixed(0)} °C` : `${w.label} · high ${tMax.toFixed(0)} °C${w.source === 'saved' ? ` · saved ${w.savedOn}` : ''}`}</p>}
+          {w && <p className="wx-note">{w.source === 'replay' ? `Sacramento's Sept 6, 2022 record day, applied here · ${tMax.toFixed(0)} °C` : `${w.label} · high ${tMax.toFixed(0)} °C`}</p>}
+          {weather?.source === 'saved' && <button type="button" className="link" onClick={retry}>Refresh district forecast</button>}
         </div>
 
         {scan && (
           <aside className="city-side" aria-label="District results">
             <div className="glass kpi-card">
-              <p className="kc-label">District peak · {clockLabel(scan.peakClock)}</p>
+              <p className="kc-label">Daily district peaks · simulated</p>
               <p className="kc-big"><span>{mw(scan.basePeak)}</span><span className="arrow" aria-hidden="true">→</span><b>{mw(scan.planPeak)}</b></p>
-              <p className={'kc-delta' + (pct(scan.basePeak, scan.planPeak) > 0 ? ' on' : '')}>−{pct(scan.basePeak, scan.planPeak)}% with Meltline's plans</p>
+              <p className="peak-times">No tank at {clockLabel(scan.peakClock)} · With tanks at {clockLabel(scan.planPeakClock)}</p>
+              <p className={'kc-delta' + (pct(scan.basePeak, scan.planPeak) > 0 ? ' on' : '')}>{changeText(scan)}</p>
               <dl className="kc-grid">
-                <div><dt>Tanks to install</dt><dd>{scan.tankKwh >= 1000 ? `${(scan.tankKwh / 1000).toFixed(1)} MWh` : `${num(scan.tankKwh)} kWh`}</dd></div>
+                <div><dt>Modeled storage</dt><dd>{scan.tankKwh >= 1000 ? `${(scan.tankKwh / 1000).toFixed(1)} MWh` : `${num(scan.tankKwh)} kWh`}</dd></div>
                 <div><dt>Bio-PCM</dt><dd>{num(scan.pcmM3)} m³{scan.pcmM3 > CONTAINER_M3 / 2 ? <small> ≈ {num(scan.pcmM3 / CONTAINER_M3)} containers</small> : null}</dd></div>
-                <div><dt>Buildings modeled</dt><dd>{num(scan.modeled)}<small> / {num(scan.buildings.length)}</small></dd></div>
+                <div><dt>Buildings modeled</dt><dd>{num(scan.modeled)}<small> / {num(scan.buildings.length)} · {assumed} assumed types</small></dd></div>
                 <div><dt>Floor area</dt><dd>{(scan.floorM2 / 1e6).toFixed(2)}<small> M m²</small></dd></div>
               </dl>
             </div>
             {sel ? <BuildingCard b={sel} scan={scan} hour={hour} onClose={() => setSelected(null)} /> : (
               <div className="glass tips">
-                <p className="kc-label">What to do</p>
+                <p className="kc-label">What the plan changes</p>
                 <ul>{tipList.map((t) => <li key={t.title} className={'advice ' + t.tone}><b>{t.title}</b><span>{t.body}</span></li>)}</ul>
               </div>
             )}
@@ -173,7 +176,7 @@ export default function CityScan() {
             <button type="button" className="play" aria-label={playing ? 'Pause the day' : 'Play the day'} onClick={() => setPlaying((p) => !p)}>{playing ? icon('M5 3v10M11 3v10') : icon('M5 3l8 5-8 5z')}</button>
             <div className="day" onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPeek(Math.max(0, Math.min(23, Math.floor(((e.clientX - r.left) / r.width) * 24)))) }} onPointerLeave={() => setPeek(null)}>
               <div className="day-top"><b>{clockLabel(w.clock[hour])}</b><span>{w.tempC[hour].toFixed(0)} °C · district {mw(scan.planKw[hour])}{scan.planKw[hour] !== scan.baseKw[hour] ? ` (no tank ${mw(scan.baseKw[hour])})` : ''}</span></div>
-              <div className="strip" aria-hidden="true">{w.clock.map((c, h) => { const d = scan.planKw[h] - scan.baseKw[h], m = Math.min(1, Math.abs(d) / (scan.basePeak * 0.08)); return <i key={h} style={{ background: Math.abs(d) < scan.basePeak * 0.004 ? ACTION_COLOR.idle : d > 0 ? ACTION_COLOR.freeze : ACTION_COLOR.melt, opacity: 0.35 + 0.65 * m }} className={h === hour ? 'now' : ''} title={clockLabel(c)} /> })}</div>
+              <div className="strip" aria-hidden="true">{w.clock.map((c, h) => { const d = scan.planKw[h] - scan.baseKw[h], m = scan.basePeak ? Math.min(1, Math.abs(d) / (scan.basePeak * 0.08)) : 0; return <i key={h} style={{ background: ACTION_COLOR[dAct(scan, h)], opacity: 0.35 + 0.65 * m }} className={h === hour ? 'now' : ''} title={clockLabel(c)} /> })}</div>
               <input type="range" min={0} max={23} value={hour} aria-label="Hour of the day" aria-valuetext={clockLabel(w.clock[hour])} onChange={(e) => { setPlaying(false); setHour(Number(e.target.value)) }} />
               {peek !== null && <><span className="day-hover" style={{ left: `${((peek + 0.5) / 24) * 100}%` }} />
                 <div className="strip-tip" aria-hidden="true" style={{ left: `${Math.min(88, Math.max(12, ((peek + 0.5) / 24) * 100))}%` }}>
@@ -184,24 +187,27 @@ export default function CityScan() {
               <div className="day-ticks" aria-hidden="true">{[0, 6, 12, 18].map((h) => <span key={h}>{clockLabel(w.clock[h])}</span>)}<span>{clockLabel(w.clock[0])}</span></div>
             </div>
             <div className="bar-ctl">
-              <div className="seg mini" role="radiogroup" aria-label="Color buildings by">{MODES.map((m) => <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} title={m.hint} onClick={() => setMode(m.id)}>{m.label}</button>)}</div>
-              <div className="seg mini" role="radiogroup" aria-label="Building height">{(['real', 'peak'] as const).map((h) => <button key={h} type="button" role="radio" aria-checked={height === h} onClick={() => setHeight(h)}>{h === 'real' ? 'Real height' : 'Peak kW'}</button>)}</div>
+              <div className="seg mini" role="radiogroup" onKeyDown={radioKeys} aria-label="Color buildings by">{MODES.map((m) => <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} tabIndex={mode === m.id ? 0 : -1} title={m.hint} onClick={() => setMode(m.id)}>{m.label}</button>)}</div>
+              <div className="seg mini" role="radiogroup" onKeyDown={radioKeys} aria-label="Building height">{(['real', 'peak'] as const).map((h) => <button key={h} type="button" role="radio" aria-checked={height === h} tabIndex={height === h ? 0 : -1} onClick={() => setHeight(h)}>{h === 'real' ? 'Real height' : 'Peak kW'}</button>)}</div>
               <Legend mode={mode} />
             </div>
           </div>
         )}
       </div>
 
+      {data?.buildings && !error && <div className="district-wrap">
+        <DistrictControls key={place.key} scan={scan} excluded={data.excluded ?? 0} applied={options} onApply={setOptions} />
+      </div>}
       {scan && (
         <div className="city-tables">
           <div className="panel">
             <div className="panel-head"><h3>Freeze and melt, by building type</h3><small>{w?.label}</small></div>
             <table className="sched">
-              <thead><tr><th scope="col">Type</th><th scope="col">Buildings</th><th scope="col">Tank</th><th scope="col">Peak cut</th><th scope="col">Freeze</th><th scope="col">Melt</th><th scope="col"><span className="vh">24-hour plan</span></th></tr></thead>
-              <tbody>{kinds.map((p) => { const sp = spans(p.plan.frozen, w!.clock), n = scan.buildings.filter((b) => b.kind === p.kind).length; return (
-                <tr key={p.kind}><th scope="row"><span className="kind">{icon(KIND_ICON[p.kind])}{PROFILES[p.kind].label}</span></th><td>{n}</td><td>{p.worth ? `${p.kwhPerM2} kWh/m²` : 'none'}</td><td>{p.worth ? `−${pct(p.base.peakKw, p.plan.peakKw)}%` : '—'}</td>
-                  <td>{p.worth ? sp.freeze ?? '—' : '—'}</td><td>{p.worth ? sp.melt ?? '—' : '—'}</td>
-                  <td><span className="mini-strip">{w!.clock.map((_, h) => <i key={h} style={{ background: ACTION_COLOR[p.worth ? actionAt(p, h) : 'idle'] }} />)}</span></td></tr>) })}</tbody>
+              <thead><tr><th scope="col">Type</th><th scope="col">With tanks / total</th><th scope="col">Tank</th><th scope="col">Peak cut</th><th scope="col">Freeze</th><th scope="col">Melt</th><th scope="col"><span className="vh">24-hour plan</span></th></tr></thead>
+              <tbody>{kinds.map((p) => { const sp = spans(p.plan.frozen, w!.clock), sites = scan.buildings.filter(b => b.kind === p.kind), n = sites.filter(b => b.tankKwh > 0).length; return (
+                <tr key={p.kind}><th scope="row"><span className="kind">{icon(KIND_ICON[p.kind])}{PROFILES[p.kind].label}</span></th><td>{n} / {sites.length}</td><td>{n > 0 ? `${p.kwhPerM2} kWh/m²` : 'none'}</td><td>{n > 0 ? `−${pct(p.base.peakKw, p.plan.peakKw)}%` : '—'}</td>
+                  <td>{n > 0 ? sp.freeze ?? '—' : '—'}</td><td>{n > 0 ? sp.melt ?? '—' : '—'}</td>
+                  <td><span className="mini-strip">{w!.clock.map((_, h) => <i key={h} style={{ background: ACTION_COLOR[n > 0 ? actionAt(p, h) : 'idle'] }} />)}</span></td></tr>) })}</tbody>
             </table>
           </div>
           <div className="panel">
@@ -210,9 +216,10 @@ export default function CityScan() {
               <thead><tr><th scope="col">Building</th><th scope="col">Floor</th><th scope="col">Peak</th><th scope="col">Cut</th><th scope="col">Tank</th></tr></thead>
               <tbody>{top.map((b) => <tr key={b.id} aria-selected={selected === b.id}><th scope="row"><button type="button" onClick={() => { setSelected(b.id); root.current?.querySelector('.city-stage')?.scrollIntoView({ block: 'nearest' }) }}>{placeName(b)}</button></th>
                 <td>{num(b.floorM2)} m²</td><td>{num(b.peakKw)} kW</td><td>−{num(b.cutKw)} kW</td><td>{num(b.tankKwh)} kWh</td></tr>)}</tbody>
-            </table> : <p className="muted empty">No tank pays off with this weather. Try Record heat.</p>}
+            </table> : <p className="muted empty">No building has a tank in this scenario. Try Record heat or a larger storage budget.</p>}
           </div>
-          <p className="city-src">Buildings © OpenStreetMap contributors (ODbL) · Basemap OpenFreeMap · Weather Open-Meteo · Load models trained on {PROFILE_SOURCE}. Simulated; not measured.</p>
+          <HourlyTable scan={scan} />
+          <p className="city-src">Buildings © OpenStreetMap contributors (ODbL) · Basemap OpenFreeMap · Weather Open-Meteo · Load models trained on {PROFILE_SOURCE}. These are simulated loads.</p>
         </div>
       )}
     </section>
@@ -221,7 +228,7 @@ export default function CityScan() {
 
 const kindFloor = (s: Scan, k: Kind) => s.buildings.reduce((a, b) => a + (b.kind === k ? b.floorM2 : 0), 0)
 // What the district as a whole does this hour: the same thresholds the strip colors use.
-const dAct = (s: Scan, h: number) => { const d = s.planKw[h] - s.baseKw[h]; return Math.abs(d) < s.basePeak * 0.004 ? 'idle' : d > 0 ? 'freeze' : 'melt' }
+const dAct = (s: Scan, h: number) => { const d = s.planKw[h] - s.baseKw[h]; return Math.abs(d) <= s.basePeak * 0.004 ? 'idle' : d > 0 ? 'freeze' : 'melt' }
 const ACTION_WORD = { freeze: 'Tanks freezing', melt: 'Tanks melting', idle: 'Tanks resting' } as const
 const niceTop = (v: number) => { const p = 10 ** Math.floor(Math.log10(Math.max(v, 1))); return (Math.ceil((v / p) * 2) / 2) * p }
 
@@ -235,7 +242,7 @@ function Legend({ mode }: { mode: ColorMode }) {
 const SW = 320, SH = 124, SL = 2, SR = 58, ST = 8, SB = 20, SP = SW - SL - SR // building chart box, kW labels on the right
 function BuildingCard({ b, scan, hour, onClose }: { b: Scan['buildings'][number]; scan: Scan; hour: number; onClose: () => void }) {
   const p = b.kind ? scan.plans[b.kind] : undefined, w = scan.weather
-  const base = w.clock.map((_, h) => loadAt(b, p, h)), plan = w.clock.map((_, h) => loadAt(b, p, h, p?.worth))
+  const base = w.clock.map((_, h) => loadAt(b, p, h)), plan = w.clock.map((_, h) => loadAt(b, p, h, true))
   const [at, setAt] = useState<number | null>(null)
   const top = niceTop(Math.max(...base, 1)), X = (h: number) => SL + (h / 23) * SP, Y = (v: number) => ST + (1 - v / top) * (SH - ST - SB)
   const line = (v: number[]) => v.map((k, h) => `${X(h).toFixed(1)},${Y(k).toFixed(1)}`).join(' ')
@@ -260,11 +267,11 @@ function BuildingCard({ b, scan, hour, onClose }: { b: Scan['buildings'][number]
           {at !== null && <div className="spark-tip" style={{ left: `${(Math.min(Math.max(X(at), 60), SW - 60) / SW) * 100}%` }} aria-hidden="true">
             <span className="tip-k">{clockLabel(w.clock[at])}</span><b>{num(plan[at])} kW with the plan</b><span>{num(base[at])} kW with no tank</span></div>}
         </div>
-        {p.worth ? <ul className="facts">
+        {b.tankKwh > 0 ? <ul className="facts">
           <li><b>{num(b.tankKwh)} kWh</b> tank · {b.pcmM3.toFixed(1)} m³ of bio-PCM</li>
           {sp?.freeze && <li><i style={{ background: ACTION_COLOR.freeze }} />Freeze {sp.freeze}</li>}
           {sp?.melt && <li><i style={{ background: ACTION_COLOR.melt }} />Melt {sp.melt}</li>}
-        </ul> : <p className="muted">No tank tomorrow: cooling is too small a share of this building's load to be worth shifting.</p>}
+        </ul> : <p className="muted">{p.worth ? 'This site was not selected under the district budget.' : 'No tank selected for this building type on this day.'}</p>}
       </> : <p className="muted">ComStock covers commercial buildings only, so this one isn't modeled.</p>}
     </div>
   )

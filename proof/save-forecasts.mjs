@@ -5,7 +5,7 @@ const out = {}
 for (const [id, [lat, lon]] of Object.entries(CITIES)) {
   const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,wet_bulb_temperature_2m,shortwave_radiation&past_days=3&forecast_days=3&timezone=auto`)
   const raw = await res.json()
-  out[id] = { savedOn: new Date(Date.now() + raw.utc_offset_seconds * 1000).toISOString().slice(0, 10), raw: { utc_offset_seconds: raw.utc_offset_seconds, hourly: raw.hourly } }
+  out[id] = { savedOn: new Date(Date.now() + raw.utc_offset_seconds * 1000).toISOString().slice(0, 10), raw: { timezone: raw.timezone, utc_offset_seconds: raw.utc_offset_seconds, hourly: raw.hourly } }
 }
 fs.writeFileSync(new URL('./out/forecasts.json', import.meta.url), JSON.stringify(out))
 console.log(Object.entries(out).map(([k, v]) => `${k} ${v.savedOn} ${v.raw.hourly.time.length}h`).join('\n'))

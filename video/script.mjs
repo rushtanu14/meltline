@@ -1,54 +1,50 @@
-// The demo script: one caption per sentence, read aloud in the same words. [caption, how to say it if different]
+// One caption per cue. The optional second string expands units for the narrator.
 export const SCENES = [
-  ['problem', 'THE PROBLEM', [
-    ["September 6, 2022: Sacramento hit 47 °C, and California's grid hit its all-time demand record.", "September sixth, twenty twenty-two. Sacramento hit forty-seven degrees Celsius, and California's grid hit its all-time demand record."],
-    ['On days like this, every air conditioner peaks at the same time.'],
-    ['Meltline is a simulator for beating that peak with stored cold.'],
+  ['problem', 'THE EXPERIMENT', [
+    ['Can storing cold make a school’s power peak worse?'],
+    ['This is Sacramento on September 6, 2022, during record heat.', 'This is Sacramento on September sixth, twenty twenty-two, during record heat.'],
+    ['Meltline lets us test that question in a simulated school.'],
   ]],
-  ['forecast', 'AI FORECAST', [
-    ["First, a small neural network predicts how much power this school's chiller needs each hour, from the weather."],
-    ['With no tank, the school peaks at 282 kW at 2 PM.', 'With no tank, the school peaks at two hundred eighty-two kilowatts, at two p.m.'],
+  ['forecast', 'THE SCHOOL', [
+    ['A neural network takes hourly weather and predicts how much power the chiller needs.'],
+    ['With the other loads included, the school peaks at 282 kW.', 'With the other loads included, the school peaks at two hundred eighty-two kilowatts.'],
+    ['Add a tank of phase-change material. Freeze it when there’s room, then melt it to cool the school.'],
   ]],
-  ['tank', 'THE TANK', [
-    ['Now add a tank of phase-change material: freeze it when power is easy, melt it to cool the building later.'],
-    ['The hard part is deciding when.'],
+  ['timer', 'THE TIMER', [
+    ['A simple timer starts freezing at 9 PM. What happens to the peak?', 'A simple timer starts freezing at nine p.m. What happens to the peak?'],
+    ['The chiller switches on while the school is still drawing power.'],
+    ['It hits 286 kW that night. We just made the peak worse.', 'It hits two hundred eighty-six kilowatts that night. We just made the peak worse.'],
   ]],
-  ['timer', 'THE NAIVE TIMER', [
-    ['Test the naive timer: freeze all night, then melt from 4 to 9 PM.', 'Test the naive timer. Freeze all night, then melt from four to nine p.m.'],
-    ['It rebounds into a new peak at 9 PM: 286 kW, worse than no tank at all.', 'It rebounds into a new peak at nine p.m. Two hundred eighty-six kilowatts, worse than no tank at all.'],
-    ['The hatched hours do nothing: by 1 AM the tank is full, and by 8 PM it is empty.', 'The hatched hours do nothing. By one a.m. the tank is full, and by eight p.m. it is empty.'],
+  ['plan', 'THE OPTIMIZER', [
+    ['Now give Meltline exactly the same tank.'],
+    ['A separate optimizer works out when to freeze and melt, within the limits of the tank and chiller.'],
+    ['Follow the schedule through the morning as the tank fills, then into the afternoon as it releases cold.'],
+    ['The daily peak drops to 215 kW, about 24% below the original school.', 'The daily peak drops to two hundred fifteen kilowatts, about twenty-four percent below the original school.'],
   ]],
-  ['plan', "MELTLINE'S PLAN", [
-    ["Now, apply Meltline's optimal plan.", "Now, apply Meltline's optimal plan."],
-    ['Its optimizer searches every way the tank could freeze and melt, within the limits of the chiller and the packs.'],
-    ['It waits until 3 AM, freezes through the cool morning, then melts all afternoon.', 'It waits until three a.m., freezes through the cool morning, then melts all afternoon.'],
-    ["The peak drops to 215 kW. That's 24% lower.", "The peak drops to two hundred fifteen kilowatts. That's twenty-four percent lower."],
-    ['Hover any hour, and the chart, the schedule and the tank all follow.'],
+  ['goals', 'A DIFFERENT GOAL', [
+    ['What if we only care about the busiest evening hours?'],
+    ['A different schedule cuts the 4 to 9 PM peak by 44%.', 'A different schedule cuts the four to nine p.m. peak by forty-four percent.'],
+    ['The tradeoff is clear. The daily peak goes back up.'],
   ]],
-  ['goals', 'CHANGE THE GOAL', [
-    ['Switch the goal to help the grid, and the demand slides out of the 4 to 9 PM window.', 'Switch the goal to help the grid, and the demand slides out of the four to nine p.m. window.'],
-    ["That's when California's grid is tightest. Those hours drop by 118 kW, or 44%.", "That's when California's grid is tightest. Those hours drop by a hundred eighteen kilowatts, or forty-four percent."],
-    ['Cutting carbon is honest about a small win: 14 kg on this day.', 'Cutting carbon is honest about a small win. Fourteen kilograms, on this day.'],
+  ['physics', 'FORECAST ERROR', [
+    ['Back on the daily plan, let’s make the weather forecast wrong.'],
+    ['If the day runs 2 °C hotter, that original plan still cuts the peak.', 'If the day runs two degrees Celsius hotter, that original plan still cuts the peak.'],
+    ['This heat exceeds the training range, so treat these results as estimates.'],
   ]],
-  ['physics', 'THE PHYSICS', [
-    ['Thicker packs melt more slowly. With 40 mm packs, the peak only falls to 240 kW.', 'Thicker packs melt more slowly. With forty millimeter packs, the peak only falls to two hundred forty.'],
-    ['And forecasts are never perfect.'],
-    ['If the day runs 2 °C hotter than forecast, the same plan still cuts the peak from 296 to 235 kW.', 'If the day runs two degrees hotter than forecast, the same plan still cuts the peak from two ninety-six to two thirty-five.'],
+  ['city', 'ACROSS THE DISTRICT', [
+    ['Now zoom out to downtown Sacramento. Each building type has its own cooling model.'],
+    ['Scrub the timeline to see buildings freeze in blue and melt in green.'],
+    ['The busiest hour can move. Compare both peaks before choosing a schedule.'],
+    ['Some building details are estimates. Change the assumptions to see how much they matter.'],
   ]],
-  ['trust', 'CAN I TRUST IT?', [
-    ['Can you trust it?'],
-    ['The forecast is the AI. The schedule is exact math, not AI.'],
-    ['On the ten hottest days it never saw, the forecast misses by under 8 kW on average, and beats simple baselines and boosted trees.', 'On the ten hottest days it never saw, the forecast misses by under eight kilowatts on average, and beats simple baselines and boosted trees.'],
-    ['Every assumption is listed, and every result is labeled as simulated.'],
+  ['evidence', 'WHERE IT MISSES', [
+    ['On 41 unseen school days, a simpler model sometimes won. Look at July 13.', 'On forty-one unseen school days, a simpler model sometimes won. Look at July thirteenth.'],
+    ['In Florida we used real cooling demand and archived forecasts. The tank and electricity use are simulated.'],
+    ['The median cut was 7.4%. Knowing July 26’s load and weather would have cut another 62 kW.', 'The median cut was seven point four percent. Knowing the load and weather for July twenty-sixth would have cut another sixty-two kilowatts.'],
+    ['On July 14, even the timer beat the forecast plan.', 'On July fourteenth, even the timer beat the forecast plan.'],
   ]],
-  ['live', 'LIVE FORECAST', [
-    ["It also plans tomorrow, from a live weather forecast."],
-    ["Here's the same school, placed in Perth, where it's summer right now."],
-  ]],
-  ['end', 'TAKEAWAY', [
-    ['Meltline turns a weather forecast into a plan anyone can test.'],
-    ["It's free, open source, and runs in your browser."],
-    ["It's a simulation, so the next step is testing it on a real tank."],
+  ['end', 'THE NEXT TEST', [
+    ['Next, test a real tank and meter the chiller.'],
+    ['Try Meltline in your browser and see if you can beat the timer.'],
   ]],
 ]
-export const OUT = new URL('./out/', import.meta.url).pathname

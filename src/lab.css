@@ -1,0 +1,22 @@
+.method { color: var(--ink2); margin-top: 18px; font-size: 14px; line-height: 1.5; }
+.method summary { color: var(--ink); cursor: pointer; width: fit-content; font-weight: 500; }
+.method p { max-width: 58ch; margin: 8px 0; }
+.scene .carbon-note { font-size: 13px; color: var(--ink2); margin: 0; }
+.scene .refresh-weather { align-self: flex-start; }
+.app .act-tip { white-space: normal; width: max-content; max-width: min(24rem, 90vw); }
+.app .act[data-applied='true'] .act-tip, .app .goals .hint { display: none; }
+.app .act-btn:disabled { cursor: wait; opacity: 0.65; }
+.app .goals .hint { width: max-content; max-width: min(16rem, 80vw); white-space: normal; }
+.app .goals button:first-child .hint { left: 0; translate: 0; }
+.app .goals button:last-child .hint { left: auto; right: 0; translate: 0; }
+.app .goals button:focus-visible .hint { display: flex; }
+@media (hover: hover) {
+  .app .goals button:hover .hint { display: flex; }
+}
+@media (max-width: 430px) {
+  .nav-in .nav-links a { padding-inline: 6px; }
+  .top .seg button { padding: 4px 8px; }
+  .app .kpi-value { font-size: 18px; }
+  .app .kpi-foot { overflow-wrap: anywhere; }
+  .app .act-btn { padding-inline: 12px; }
+}

@@ -3,7 +3,7 @@ import { KINDS, PROFILES, REPLAY, fromHourly, kindDay, parseBuildings, planKinds
 import { optimize } from '../src/engine'
 import { savedForecast, weatherRows } from '../src/live'
 import profiles from '../proof/out/types.json'
-import sacramento from '../public/cities/sacramento.json'
+import sacramento from '../proof/out/cities/sacramento.json'
 
 test('OpenStreetMap tags map to building types, specific tags first', () => {
   expect(typeOf({ building: 'yes', amenity: 'restaurant' })).toEqual({ use: 'restaurant', guessed: false })

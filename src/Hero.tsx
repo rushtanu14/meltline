@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { score, type Day, type Goal, type Plan } from './engine'
+import { radioKeys } from './radio'
 import { clockLabel, num, spans } from './format'
 import { reducedMotion, useSize, useTween } from './motion'
 
@@ -25,11 +26,17 @@ export function SiteNav() {
         <a className="wordmark" href="#top"><svg className="mark" width="14" height="17" viewBox="0 0 20 24" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="21" rx="4" fill="none" stroke="currentColor" strokeOpacity=".55" strokeWidth="2" /><rect className="core" x="6" y="8" width="8" height="11" rx="2" /></svg>Meltline</a>
         <div className="nav-links">
           {SECTIONS.map(([id, label]) => <a key={id} href={'#' + id} aria-current={on === id ? 'location' : undefined}>{label}</a>)}
-          <a href={REPO + '#how-the-ai-is-used'} target="_blank" rel="noreferrer">How it works</a>
+          <a href={REPO + '#how-the-ai-is-used'} target="_blank" rel="noreferrer">Model notes</a>
         </div>
       </nav>
     </header>
   )
+}
+
+export function focusLab() {
+  const lab = document.getElementById('simulator')
+  lab?.querySelector<HTMLSelectElement>('.scenario')?.focus({ preventScroll: true })
+  lab?.scrollIntoView?.({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
 }
 
 // The landing hero: the story on the left, a live preview of the record day on the right. Every number comes from the same engine as the simulator.
@@ -42,14 +49,14 @@ export function Hero({ day, plans, onReplay }: Props) {
   const show = mode === 'best' && best ? best : none
   const [peak] = useTween([show.peakKw], 420)
   const cut = (from: number, to: number) => `−${Math.round(((from - to) / from) * 100)}%`
-  const sp = best ? spans(best.frozen, day.clock) : null, range = (s?: string | null) => s?.replace(' to ', '–') ?? '…'
+  const sp = best ? spans(best.frozen, day.clock) : null, range = (s?: string | null) => s?.replaceAll(' to ', '–') ?? '…'
 
   const top = Math.ceil(Math.max(...base) / 100) * 100, PW = W - L - R, PH = H - T - B
   const x = (h: number) => L + ((h + 0.5) * PW) / 24, y = (kw: number) => T + PH * (1 - kw / top)
   const pts = (kw: number[]) => kw.map((k, h) => `${x(h).toFixed(1)},${y(k).toFixed(1)}`).join(' ')
   const pick = (e: PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); setHour(Math.max(0, Math.min(23, Math.floor(((e.clientX - r.left - L) / PW) * 24)))) }
   const step = (e: KeyboardEvent) => { const d = ({ ArrowLeft: -1, ArrowRight: 1, Home: -24, End: 24 } as Record<string, number>)[e.key]; if (d) { e.preventDefault(); setHour((h) => Math.max(0, Math.min(23, h + d))) } }
-  const go = (f: () => void) => { f(); document.getElementById('simulator')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }) }
+
   const at = clockLabel(day.clock[hour])
 
   return (
@@ -58,22 +65,28 @@ export function Hero({ day, plans, onReplay }: Props) {
         <div className="hero-story">
           <p className="eyebrow">California record grid day · 116 °F Sacramento</p>
           <h1 id={id + 'h'}><span>Freeze the night.</span> <span className="h1-2">Shave the afternoon peak.</span></h1>
-          <p className="lede">When every AC runs flat out at 4 PM, the grid strains. Test your own phase-change cooling schedule, or let Meltline's neural forecast and optimizer cut peak demand by {best ? cut(none.peakKw, best.peakKw).slice(1) : '…'}.</p>
+          <p className="lede">Store cold in a tank overnight, then release it when demand climbs. In this school simulation, Meltline cuts the daily power peak by {best ? cut(none.peakKw, best.peakKw).slice(1) : '…'}.</p>
           <div className="cta">
             <a className="cta-primary" href="#city">Scan a city in 3D<span className="cta-ic" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></svg></span></a>
-            <button type="button" className="cta-ghost" onClick={() => go(onReplay)}>Open the building lab</button>
+            <button type="button" className="cta-ghost" onClick={() => { onReplay(); focusLab() }}>Open the building lab</button>
           </div>
+          <details className="method">
+            <summary>How it works</summary>
+            <p>A neural network estimates the school’s cooling demand from weather and time. A separate optimizer schedules the tank hour by hour. Choose one goal at a time to lower the daily peak, the 4–9 PM peak or cooling emissions.</p>
+            <p>The school loads come from NREL ComStock simulations. The replay reaches 47 °C, above the 43 °C training maximum. A real building and tank would need field tests.</p>
+            <a href="#evidence">Explore the validation results</a>
+          </details>
         </div>
 
         <figure className="artifact" aria-label="Preview of the record day">
           <div className="artifact-top">
             <span>Sacramento school model · Sept 6, 2022</span>
-            <div className="seg mini" role="radiogroup" aria-label="Preview schedule">
-              {(['none', 'best'] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}>{m === 'none' ? 'Uncontrolled' : 'Meltline plan'}</button>)}
+            <div className="seg mini" role="radiogroup" aria-label="Preview schedule" onKeyDown={radioKeys}>
+              {(['none', 'best'] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} tabIndex={mode === m ? 0 : -1} onClick={() => setMode(m)}>{m === 'none' ? 'Uncontrolled' : 'Meltline plan'}</button>)}
             </div>
           </div>
           <div className="artifact-head">
-            <span className="lbl">{mode === 'best' ? "Meltline's peak" : 'Uncontrolled peak'}</span>
+            <span className="lbl">{mode === 'best' && best ? "Meltline's peak" : 'Uncontrolled peak'}</span>
             <b>{num(peak)}<small>kW</small></b>
             <span className={'delta' + (mode === 'best' && best ? ' on' : '')}>{best ? `−${num(none.peakKw - best.peakKw)} kW · ${cut(none.peakKw, best.peakKw)}` : '…'}</span>
           </div>

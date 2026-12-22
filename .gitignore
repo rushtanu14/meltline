@@ -7,5 +7,9 @@ coverage/
 docs/4-BUILD-PLAN.md
 docs/5-SUBMISSION.md
 .claude/
+.serena/
+docs/6-MELTLINE-ENTRIES.md
 video/node_modules
 video/out/
+
+__pycache__/

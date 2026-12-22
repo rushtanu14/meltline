@@ -1,5 +1,7 @@
 # 2. Frontend plan
 
+> Original design notes. The [current app guide](../README.md) covers the city scan, revised controls, two validation studies and offline replay. The former trust dialog has been replaced by How it works and the validation section.
+
 React, Vite, TypeScript, plain CSS, hand-written SVG. No router, chart library, CSS framework or state library. One page.
 
 ## Layout

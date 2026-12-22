@@ -7,12 +7,13 @@ export type Tank = { capKwh: number; thickMm: number; mat: Material }
 export type Day = {
   id: string; label: string; place: string
   source: 'replay' | 'forecast' | 'saved'; savedOn?: string
+  localDate?: string; timezone?: string; utcOffsetSeconds?: number; fallbackReason?: string
   clock: number[]; tempC: number[]; wetBulbC?: number[]
   coolKw: number[]; coolKwPlus2C: number[]; otherKw: number[]
   co2gPerKwh: number[] | null // null for live cities
 }
 export type Score = { peakKw: number; peakClock: number; eveningKw: number; kwh: number; co2Kg: number | null }
-export type Plan = Score & { frozen: number[]; coolKw: number[] } // frozen has 25 values, 0 to 1, starting at 0
+export type Plan = Score & { frozen: number[]; coolKw: number[] } // frozen has 25 values, 0 to 1, empty by default
 export type Model = {
   mean: number[]; scale: number[]; weights: number[][][]; bias: number[][]; maxKw: number
   trainedTempC: number[]; trainedWetBulbC: number[]; otherKwWeekday: number[]; otherKwWeekend: number[]
@@ -38,20 +39,45 @@ export function rate(s: number, dir: 1 | -1, { capKwh, thickMm, mat }: Tank) {
   const layer = (dir > 0 ? s : 1 - s) * half
   return (area * (dir > 0 ? CHARGE_DT : LOOP - m.melt)) / (1 / FILM + layer / (dir > 0 ? m.kSolid : m.kLiquid)) / 1000
 }
-// Furthest frozen fraction reachable in one hour.
+// During an hour the growing layer adds resistance B per unit fraction moved.
+// Integrate dx/dt = A/(R + Bx) from x=0. Rationalize the positive quadratic root.
 export function reach(s: number, dir: 1 | -1, tank: Tank) {
-  const n = 20
-  for (let i = 0; i < n; i++) s = Math.min(1, Math.max(0, s + (dir * rate(s, dir, tank)) / n / tank.capKwh))
-  return s
+  const m = MATERIALS[tank.mat], half = tank.thickMm / 2000
+  const B = half / (dir > 0 ? m.kSolid : m.kLiquid)
+  const R = 1 / FILM + B * (dir > 0 ? s : 1 - s)
+  const A = 3.6 * (dir > 0 ? CHARGE_DT : LOOP - m.melt) / (m.latent * m.rho * half)
+  const distance = 2 * A / (R + Math.sqrt(R * R + 2 * B * A))
+  return Math.min(1, Math.max(0, s + dir * distance))
 }
+
+// Numerical guard, independent of the narrower empirical training range.
+// At -11 °C the current cooling COP has a zero denominator.
+const supported = (t: number) => t >= -10 && t <= 60
+export function assertSupportedDay(day: { tempC: number[] }) {
+  if (!day.tempC.length || !day.tempC.every(supported)) {
+    throw new RangeError('Outside the cooling model’s range (−10 to 60 °C). Choose another day or city.')
+  }
+}
+
 type Hours = Pick<Day, 'clock' | 'tempC' | 'coolKw' | 'otherKw' | 'co2gPerKwh'>
+function checkInputs(day: Hours, tank: Tank, maxKw: number, initial: number) {
+  assertSupportedDay(day)
+  if (![tank.capKwh, tank.thickMm, maxKw].every(x => Number.isFinite(x) && x > 0)
+    || !(initial >= 0 && initial <= 1)) throw new RangeError('Invalid tank settings.')
+  const series = [day.clock, day.coolKw, day.otherKw, ...(day.co2gPerKwh ? [day.co2gPerKwh] : [])]
+  if (series.some(a => a.length !== day.tempC.length || !a.every(Number.isFinite)) || day.coolKw.some(x => x < 0)) {
+    throw new RangeError('Incomplete or invalid hourly loads.')
+  }
+}
+
 // Cooling electricity (kW) when the tank goes from s to next in hour h, or null if physics forbids it.
 export function stepKw(day: Hours, h: number, s: number, next: number, tank: Tank, maxKw: number) {
+  if (!supported(day.tempC[h]) || !(s >= 0 && s <= 1 && next >= 0 && next <= 1)) return null
   const t = day.tempC[h], need = day.coolKw[h] * copCool(t), moved = (next - s) * tank.capKwh
   if (moved > 0 && next > reach(s, 1, tank) + 1e-9) return null
   if (moved < 0 && (next < reach(s, -1, tank) - 1e-9 || -moved > need + 1e-9)) return null
   const kw = (need + Math.min(moved, 0)) / copCool(t) + Math.max(moved, 0) / copFreeze(t, tank.mat)
-  return kw > maxKw + 1e-9 ? null : kw
+  return Number.isFinite(kw) && kw >= -1e-9 && kw <= maxKw + 1e-9 ? Math.max(0, kw) : null
 }
 export const isEvening = (clock: number) => clock >= 16 && clock < 21
 export function score(day: Hours, kw: number[]): Score {
@@ -65,9 +91,15 @@ export function score(day: Hours, kw: number[]): Score {
 }
 // goal 'peak' lowers the highest hour, 'grid' lowers 4-9 PM, 'co2' lowers carbon.
 // No goal may push the building above its no-tank peak. Ties go to the lower-carbon plan (lower energy if carbon is unknown).
-export function optimize(day: Hours, tank: Tank, maxKw: number, goal: Goal = 'peak', levels = 80): Plan {
-  const n = day.coolKw.length, L = levels, cost: (number | null)[][][] = []
-  for (let h = 0; h < n; h++) cost.push(Array.from({ length: L + 1 }, (_, i) => Array.from({ length: L + 1 }, (_, j) => stepKw(day, h, i / L, j / L, tank, maxKw))))
+export function optimize(day: Hours, tank: Tank, maxKw: number, goal: Goal = 'peak', levels = 80, initialFrozen = 0): Plan {
+  checkInputs(day, tank, maxKw, initialFrozen)
+  if (!Number.isInteger(levels) || levels < 1) throw new RangeError('Invalid number of storage intervals.')
+  // Include a carried state exactly so doing nothing is always a candidate.
+  const states = Array.from({ length: levels + 1 }, (_, i) => i / levels)
+  if (!states.includes(initialFrozen)) states.push(initialFrozen)
+  const initial = states.indexOf(initialFrozen), L = states.length - 1, n = day.coolKw.length
+  const cost = day.coolKw.map((_, h) =>
+    states.map(from => states.map(to => stepKw(day, h, from, to, tank, maxKw))))
   const solve = (cap: (h: number) => number) => {
     let value: number[] = Array(L + 1).fill(0)
     const choice: number[][] = []
@@ -80,13 +112,14 @@ export function optimize(day: Hours, tank: Tank, maxKw: number, goal: Goal = 'pe
       }
       value = v; choice[h] = pick
     }
-    if (value[0] === Infinity) return null
-    const frozen = [0], coolKw: number[] = []
-    for (let h = 0, i = 0; h < n; h++) { const j = choice[h][i]; coolKw.push(cost[h][i][j]!); frozen.push(j / L); i = j }
+    if (!Number.isFinite(value[initial])) return null
+    const frozen = [initialFrozen], coolKw: number[] = []
+    for (let h = 0, i = initial; h < n; h++) { const j = choice[h][i]; coolKw.push(cost[h][i][j]!); frozen.push(states[j]); i = j }
     return { frozen, coolKw }
   }
   const noTank = score(day, day.coolKw).peakKw
-  let best = solve(() => noTank)!, lo = 0, hi = noTank // the do-nothing path always fits under the no-tank peak
+  let best = solve(() => noTank), lo = 0, hi = noTank
+  if (!best) throw new RangeError('No feasible plan at this chiller capacity.')
   if (goal !== 'co2') for (let k = 0; k < 16; k++) {
     const mid = (lo + hi) / 2, r = solve((h) => (goal === 'grid' && !isEvening(day.clock[h]) ? noTank : mid))
     if (r) { best = r; hi = mid } else lo = mid
@@ -94,21 +127,29 @@ export function optimize(day: Hours, tank: Tank, maxKw: number, goal: Goal = 'pe
   return { ...best, ...score(day, best.coolKw) }
 }
 // Runs a target plan against a day and trims whatever physics forbids. Used for hand-drawn plans and wrong forecasts.
-function run(day: Hours, tank: Tank, maxKw: number, target: (h: number, s: number) => number): Plan {
-  let s = 0
-  const frozen = [0], coolKw: number[] = []
+function run(day: Hours, tank: Tank, maxKw: number, target: (h: number, s: number) => number, initialFrozen: number): Plan {
+  checkInputs(day, tank, maxKw, initialFrozen)
+  let s = initialFrozen
+  const frozen = [initialFrozen], coolKw: number[] = []
   for (let h = 0; h < day.coolKw.length; h++) {
     const t = day.tempC[h], need = day.coolKw[h] * copCool(t)
     let next = Math.min(reach(s, 1, tank), Math.max(reach(s, -1, tank), target(h, s)))
     next = Math.max(next, s - need / tank.capKwh)
     if (next > s) next = Math.min(next, s + (Math.max(0, maxKw - day.coolKw[h]) * copFreeze(t, tank.mat)) / tank.capKwh)
-    coolKw.push(stepKw(day, h, s, next, tank, maxKw)!); s = next; frozen.push(s)
+    const kw = stepKw(day, h, s, next, tank, maxKw)
+    if (kw === null) throw new RangeError('No feasible transition at hour ' + h)
+    coolKw.push(kw); s = next; frozen.push(s)
   }
   return { frozen, coolKw, ...score(day, coolKw) }
 }
 export type Mark = -1 | 0 | 1 // 1 freeze, 0 rest, -1 melt
-export const followMarks = (day: Hours, tank: Tank, maxKw: number, marks: Mark[]) => run(day, tank, maxKw, (h, s) => (marks[h] > 0 ? 1 : marks[h] < 0 ? 0 : s))
-export const followPlan = (day: Hours, tank: Tank, maxKw: number, frozen: number[]) => run(day, tank, maxKw, (h) => frozen[h + 1])
+const markTarget = (mark: Mark, current: number) => mark > 0 ? 1 : mark < 0 ? 0 : current
+export const followMarks = (day: Hours, tank: Tank, maxKw: number, marks: Mark[], initialFrozen = 0) =>
+  run(day, tank, maxKw, (h, s) => markTarget(marks[h], s), initialFrozen)
+export const followPlan = (day: Hours, tank: Tank, maxKw: number, frozen: number[], initialFrozen = 0) =>
+  run(day, tank, maxKw, h => frozen[h + 1], initialFrozen)
+export const followOverrides = (day: Hours, tank: Tank, maxKw: number, frozen: number[], marks: (Mark | null)[]): Plan =>
+  run(day, tank, maxKw, (h, s) => marks[h] == null ? frozen[h + 1] : markTarget(marks[h], s), frozen[0])
 // The same day, 2 °C hotter than forecast.
 export const hotter = (day: Day): Day => ({ ...day, tempC: day.tempC.map((t) => t + 2), coolKw: day.coolKwPlus2C })
 

@@ -4,11 +4,9 @@
 # ///
 """Train the cooling-demand model, test it on heat it never saw, export model.json and days.json."""
 import csv, datetime as dt, json, os, warnings
-import numpy as np, polars as pl
+import numpy as np
 from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.neural_network import MLPRegressor
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from school import net, school_data, test_masks
 from feats import FEATURES, features, weather
 
 warnings.filterwarnings("ignore")
@@ -16,19 +14,13 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 MAX_KW = 156.07 * 3.517 / 2.5  # chiller tons -> kW cooling -> kW electric at design COP
 
 
-# ComStock is stored in Eastern time. Sacramento is 3 hours earlier.
-raw = pl.read_parquet("dl/school.parquet")
-hourly = lambda c: np.roll(raw[f"out.electricity.{c}.energy_consumption"].to_numpy().reshape(-1, 4).sum(1), -3)
-y, total = hourly("cooling"), hourly("total")
-w18, _ = weather("dl/wx2018.json")
-X = features(w18, 0)  # 2018-01-01 was a Monday
-day = np.arange(8760) // 24
-net = lambda: make_pipeline(StandardScaler(), MLPRegressor(hidden_layer_sizes=(32, 16), alpha=1e-2, max_iter=600, early_stopping=True, random_state=0))
+X, y, total = school_data()
+day = np.arange(len(X)) // 24
 trees = lambda: HistGradientBoostingRegressor(max_iter=300, learning_rate=0.06, random_state=0)
 err = lambda t, p: float(np.sqrt(np.mean((t - p) ** 2)) / t.mean() * 100)
 peak = lambda v: v.reshape(-1, 24).max(1)
 card = {}
-tests = {"unseen_weeks": np.isin(day // 7, range(2, 52, 5)) & (day >= 120) & (day < 304), "ten_hottest_days": np.isin(day, np.argsort(-peak(X[:, 0]))[:10])}
+tests = test_masks(X)
 for name, te in tests.items():
     tr = ~te
     line = np.c_[np.ones(8760), np.maximum(X[:, 0] - 16, 0)]

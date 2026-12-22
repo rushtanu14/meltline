@@ -91,11 +91,13 @@ Say it straight: trees win in normal weeks, the net wins on extreme heat, and ex
 
 The default 800 kWh tank holds about 15,400 kg of PCM, or 17.5 m³ before packaging.
 
-**Assumed, not sourced:** film coefficient 500 W/m²K, 9.5 °C average water loop, 5 °C freezing difference, 15 °C condenser and 3 °C evaporator differences. List them in the Trust panel.
+**Assumed, not sourced:** film coefficient 500 W/m²K, 9.5 °C average water loop, 5 °C freezing difference, 15 °C condenser and 3 °C evaporator differences. The engine exposes them in `ASSUMED`.
+
+For either direction, integrate the resistance of the growing layer over the full hour. If the initial resistance is R and the resistance per unit change is B, the fraction moved x satisfies `R x + B x²/2 = A`, where A includes the one-hour duration. The engine uses the stable root `2A / (R + sqrt(R² + 2BA))`. The proof independently checks elapsed time from mean layer thickness. This establishes numerical consistency under the assumed law.
 
 ## Optimizer
 
-Exact dynamic programming, not AI. Say so if asked.
+The neural network estimates cooling demand. Dynamic programming selects a feasible path through discrete tank states.
 
 - Split the tank's frozen share into 81 levels. For each hour, price every possible move. Physics rules out the rest.
 - Work backwards from 9 PM to find the lowest-carbon path that stays under a kW cap.
@@ -104,19 +106,19 @@ Exact dynamic programming, not AI. Say so if asked.
 - **Cut carbon:** no search. Stay under the no-tank peak and minimize carbon.
 - The tank starts empty at 9 PM, so there's no free cooling. With no carbon data, minimize energy instead.
 
-Checked two ways: it equals brute force on a 5-hour case, and lands within 1 kW of a separate linear-programming solver.
+A five-hour case matches exhaustive search. The 5 mm benchmark uses 200 intervals and gets 214.0 kW against the linear program’s 213.0 kW. The default uses 20 mm packs and 80 intervals. The independent metered replay carries the exact final storage fraction into the next window.
 
 ## Golden numbers
 
 800 kWh, 20 mm, bio-based PCM. The full set is in `proof/out/golden.json`.
 
-| Case | Heat wave: peak / 4–9 PM / CO₂ | Ordinary day: peak / 4–9 PM / CO₂ |
+| Case | Heat wave: peak / 4–9 PM / cooling CO₂ | Ordinary day: peak / 4–9 PM / cooling CO₂ |
 |---|---|---|
 | No tank | 282.0 / 269.4 / 972 kg | 194.6 / 192.1 / 313 kg |
 | Timer | 285.6 / 178.6 / 986 | 286.3 / 123.9 / 329 |
 | Goal: peak | 215.1 / 214.8 / 973 | 147.3 / 147.1 / 333 |
 | Goal: grid | 282.0 / 151.0 / 959 | 194.6 / 101.3 / 309 |
-| Goal: carbon | 282.0 / 269.4 / 958 | 194.6 / 192.1 / 305 |
+| Goal: carbon | 282.0 / 264.4 / 958 | 194.6 / 192.1 / 305 |
 | Goal: peak, 40 mm packs | 239.6 / 239.6 / 1,009 | 164.7 / 164.7 / 345 |
 | 2 °C hotter than forecast: no tank → plan → perfect foresight | 296.4 → 234.9 → 228.4 | 212.3 → 164.8 → 160.8 |
 
@@ -130,10 +132,10 @@ https://api.open-meteo.com/v1/forecast?latitude=-31.95&longitude=115.86
   &past_days=3&forecast_days=3&timezone=auto
 ```
 
-- The window is 9 PM tonight to 9 PM tomorrow in that city. Work out "today" from `utc_offset_seconds`, not the visitor's clock.
+- The window is 9 PM tonight to 9 PM tomorrow in that city. Use the city time zone, with a fixed offset for older snapshots. Display wall time and apply the grid window locally. Index the model’s time features, weekday and other loads in standard time. Reject clock changes, missing and repeated hours in the evaluation and lag window. The lab falls back to a dated preset when current weather is unsupported. The district reports invalid temperature inputs without running a plan.
 - `past_days=3` supplies the 72-hour average. `otherKw` comes from the weekday and weekend profiles in `model.json`.
 - For `coolKwPlus2C`, add 2 °C to every temperature and 1 °C to wet bulb, then predict again.
-- Cities: Perth, Buenos Aires, Singapore, Phoenix, Sacramento. None uses daylight saving between Dec 26 and Jan 13, so clock time equals standard time. Adding a city that does needs a one-hour fix.
+- Cities: Perth, Buenos Aires, Singapore, Phoenix, Sacramento. Live responses carry a time zone. For whole-hour daylight shifts the engine adjusts the model inputs while keeping the wall clock visible. Unsupported transitions fall back explicitly.
 - Always label it "the same Sacramento school, placed in this city".
 - Time out after 6 seconds, check for missing values, then fall back to the forecast saved for that city in `proof/out/forecasts.json`.
 
@@ -143,7 +145,7 @@ Tested December 17 for Perth: 186 kW with no tank, 154 kW with Meltline's plan.
 
 Public GitHub repo, deployed to GitHub Pages by one Actions workflow: install, test, build, publish. Set Vite's `base` to `/<repo name>/`. The data files are bundled into the JavaScript, so nothing else needs a path.
 
-Open-Meteo's free tier allows 10,000 calls a day, and Meltline makes one per city switch. Nothing is stored, tracked or sent anywhere else.
+The production service worker stores the replay assets locally. Live weather and city searches contact Open-Meteo. The map uses OpenFreeMap and Overpass. The schedule and school model run in the browser.
 
 ## Tests that must pass
 
@@ -155,8 +157,23 @@ Open-Meteo's free tier allows 10,000 calls a day, and Meltline makes one per cit
 
 ## City scan
 
-- **Buildings** (`src/places.ts`, `src/district.ts`): presets read `public/cities/<id>.json` (snapshots from `proof/save-cities.mjs`); a search asks all three Overpass servers at once and takes the first answer that parses as JSON (busy servers send HTML error pages with status 200). If none answers in 12 s, `CityMap` reads footprints and POIs out of the OpenFreeMap vector tiles instead.
+- **Buildings** (`src/places.ts`, `src/district.ts`): presets read `proof/out/cities/<id>.json` (snapshots from `proof/save-cities.mjs`); a search asks all three Overpass servers at once and takes the first answer that parses as JSON (busy servers send HTML error pages with status 200). If none answers in 12 s, `CityMap` reads footprints and POIs out of the OpenFreeMap vector tiles instead.
 - **Typing**: amenity, healthcare, tourism, shop, office, then the `building` tag. `yes` and `commercial` become offices marked as guessed. Floors come from `building:levels`, else height / 3.5 m, else a default per use.
 - **Loads** (`proof/profiles.py` → `proof/out/types.json`): one MLP per type on ComStock Sacramento County totals, in W/m² of floor, with the same 11 inputs as the school model (`proof/feats.py`). Non-cooling load is a fixed weekday/weekend shape per type.
 - **Plans**: loads, tank size and the chiller limit all scale linearly with floor area, so each type is optimized once at 1,000 m² and scaled per building (`tests/district.test.ts` checks this). The tank is the smallest of 0.04 / 0.08 / 0.14 / 0.22 kWh/m² that reaches 85% of the best cut; a type is skipped when the cut is under 5% of its peak.
 - **Weather**: tomorrow's Open-Meteo forecast for the place (saved forecast for presets if offline), or the Sept 6, 2022 Sacramento record day (`proof/out/replay.json`).
+
+
+## Runtime and replay
+
+- `useLabPlans.ts` keeps a worker alive, coalesces rapid edits, and matches replies to the exact day and tank. Errors or timeouts fall back to local computation. Edited plans retain fractional targets, with overrides only for edited hours.
+- `geometry.ts` joins relation segments, handles holes and deduplicates member ways. The map and tables share one set of footprints. Missing or unusable data produces an explicit retry state.
+- `districtPlanner.ts` caches by weather and type. `allocation.ts` compares changes in simultaneous district load, including new charging peaks. Whole-site budgets use exhaustive selection through 12 eligible sites and a greedy comparison above that size.
+- `vite.config.ts` fingerprints the production files. The service worker installs each release atomically and only caches same-origin build assets. Remote weather, city searches and basemap requests bypass it.
+- `school.py` shares the clock alignment, training masks and estimator with training, metrics and the 41-window dispatch replay. The [meter replay](validation.md) fits a separate local model and tests the same engine.
+
+## Production loading
+
+The first screen loads the school simulator. When the map enters the viewport, `CityScan` starts district planning. Each preset has its own hashed data file. The service worker saves all five for offline city switching, while the page parses only the selected city. Offline replay uses the SVG map and skips downloading the WebGL renderer.
+
+MapLibre distributes prebuilt scripts containing duplicate code. The production build compiles its main and worker entries together and shares modules across both. The version is pinned because [the build plugin](../vite.config.ts) uses the package’s TypeScript entry paths and class field semantics. When upgrading, run `npm run verify`. The [production tests](../e2e/build.e2e.ts) check script sizes, offline assets and a real hover target rendered from a local footprint. Third-party notices ship in `third-party-licenses.md`.

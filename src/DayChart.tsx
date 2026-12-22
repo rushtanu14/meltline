@@ -66,7 +66,7 @@ export function DayChart({ day, base, active, rows, ceiling, hour, hover, callou
           {evening.length > 0 && <g className="band">
             <rect x={x(evening[0]) - PW / 48} y={T} width={bandW} height={PH} />
             <line x1={x(evening[0]) - PW / 48} x2={x(evening[0]) - PW / 48 + (evening.length * PW) / 24} y1={T} y2={T} />
-            <text x={x(evening[0]) - PW / 48 + 8} y={T + PH - 8}>{bandW > 150 ? '4–9 PM grid strain' : '4–9 PM'}</text>
+            <text x={x(evening[0]) - PW / 48 + 8} y={T + PH - 8}>{bandW > 150 ? '4–9 PM window' : '4–9 PM'}</text>
           </g>}
           {ticks.map((v) => <g key={v} className="tick"><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} /><text x={L - 8} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
           {day.clock.map((c, h) => h % every === 0 && <text key={h} className="xlab" x={x(h)} y={H - 6} textAnchor="middle">{clockLabel(c)}</text>)}
@@ -97,7 +97,7 @@ export function DayChart({ day, base, active, rows, ceiling, hour, hover, callou
         </div>}
         </>}
       </div>
-      {callout && a && !inPlot && !table && <p className="callout below" role="note"><b>{callout.title}</b>{callout.text}</p>}
+      {callout && a && (!inPlot || table) && <p className="callout below" role="note"><b>{callout.title}</b>{callout.text}</p>}
     </figure>
   )
 }

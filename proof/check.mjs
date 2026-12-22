@@ -1,4 +1,5 @@
-// node proof/check.mjs   -> runs every check, prints the results table, writes out/golden.json
+// node proof/check.mjs --check verifies the tracked golden output without writing.
+// Run without --check only when regenerating both the golden output and LP inputs.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import * as E from '../src/engine.ts'
@@ -23,9 +24,21 @@ let n = 0
 for (const day of days) for (const mat in E.MATERIALS) for (const thickMm of [5, 10, 20, 40, 60]) for (const capKwh of [100, 800, 1600]) for (const goal of ['peak', 'grid', 'co2']) {
   const t = { capKwh, thickMm, mat }, r = E.optimize(day, t, max, goal, 40)
   assert.ok(r.peakKw <= E.score(day, day.coolKw).peakKw + 1e-6)
-  day.coolKw.forEach((_, h) => assert.notEqual(E.stepKw(day, h, r.frozen[h], r.frozen[h + 1], t, max), null)); n++
+  // Integrate the growing layer independently of the solver's reach function.
+  day.coolKw.forEach((_, h) => {
+    const from = r.frozen[h], to = r.frozen[h + 1], charging = to >= from
+    const m = E.MATERIALS[mat], half = thickMm / 2000
+    const layer = (charging ? (to + from) / 2 : 1 - (to + from) / 2) * half
+    const resistance = 1 / E.ASSUMED.film + layer / (charging ? m.kSolid : m.kLiquid)
+    const dt = charging ? E.ASSUMED.chargeDt : E.ASSUMED.loop - m.melt
+    const seconds = Math.abs(to - from) * half * m.rho * m.latent * 1000 * resistance / dt
+    assert.ok(seconds <= 3600 + 1e-5)
+    assert.ok(Number.isFinite(r.coolKw[h]) && r.coolKw[h] >= 0 && r.coolKw[h] <= max + 1e-6)
+    assert.notEqual(E.stepKw(day, h, from, to, t, max), null)
+  })
+  n++
 }
-console.log(`ok  ${n} plans: every hour physically possible, never above the no-tank peak`)
+console.log(`ok  ${n} plans: all transitions satisfy modeled limits, never above the no-tank peak`)
 
 const day = days[0], cut = (a) => a.slice(15, 20), small = { tempC: [20, 20, ...cut(day.tempC).slice(2)], coolKw: [60, 60, ...cut(day.coolKw).slice(2)], otherKw: cut(day.otherKw), clock: cut(day.clock), co2gPerKwh: cut(day.co2gPerKwh) }
 const st = { capKwh: 300, thickMm: 10, mat: 'bio5' }; let brute = Infinity
@@ -33,5 +46,11 @@ const st = { capKwh: 300, thickMm: 10, mat: 'bio5' }; let brute = Infinity
 assert.ok(Math.abs(brute - E.optimize(small, st, max, 'peak', 5).peakKw) < 0.05)
 console.log('ok  optimizer equals brute force on a 5-hour case')
 const t0 = performance.now(); E.optimize(day, tank, max); console.log('one optimize:', Math.round(performance.now() - t0), 'ms')
-fs.writeFileSync(at('golden.json'), JSON.stringify({ tank, maxKw: max, days: golden }, null, 1))
-fs.writeFileSync(at('lp-input.json'), JSON.stringify({ need: day.coolKw.map((c, h) => c * E.copCool(day.tempC[h])), cool: day.tempC.map(E.copCool), freeze: day.tempC.map((t) => E.copFreeze(t, 'bio5')), other: day.otherKw, cap: 800, max, dp: E.optimize(day, { ...tank, thickMm: 5 }, max, 'peak', 200).peakKw }))
+const results = { tank, maxKw: max, days: golden }
+if (process.argv.includes('--check')) {
+  assert.deepEqual(results, read('golden.json'), 'The solver and proof/out/golden.json disagree.')
+  console.log('ok  tracked results match the current engine')
+} else {
+  fs.writeFileSync(at('golden.json'), JSON.stringify(results, null, 1))
+  fs.writeFileSync(at('lp-input.json'), JSON.stringify({ need: day.coolKw.map((c, h) => c * E.copCool(day.tempC[h])), cool: day.tempC.map(E.copCool), freeze: day.tempC.map((t) => E.copFreeze(t, 'bio5')), other: day.otherKw, cap: 800, max, dp: E.optimize(day, { ...tank, thickMm: 5 }, max, 'peak', 200).peakKw }))
+}

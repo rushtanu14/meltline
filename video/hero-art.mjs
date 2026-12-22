@@ -1,6 +1,6 @@
 // Renders the hero's background art: an original thermal "satellite" view of a river city on a record heat day. node video/hero-art.mjs
 // Everything is drawn from seeded noise, so re-running gives the same image. Writes src/assets/hero-thermal.jpg.
-import fs from 'node:fs'; import { chromium } from 'playwright'
+import fs from 'node:fs'; import { chromium } from './tools/deps.mjs'
 const OUT = new URL('../src/assets/', import.meta.url).pathname, W = 2400, H = 1350
 fs.mkdirSync(OUT, { recursive: true })
 const b = await chromium.launch({ channel: 'chrome' }), p = await b.newPage({ viewport: { width: W, height: H } })

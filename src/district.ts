@@ -2,8 +2,9 @@
 // Every load, tank size and plan scales with floor area, so each type is planned once for 1000 m² and scaled to each building.
 import profilesJson from '../proof/out/types.json'
 import replayJson from '../proof/out/replay.json'
-import { MATERIALS, copCool, copFreeze, optimize, predictKw, score, type Model, type Plan, type Score, type Tank } from './engine'
-import { clockLabel, num, spans } from './format'
+import { MATERIALS, assertSupportedDay, optimize, predictKw, score, type Model, type Plan, type Score, type Tank } from './engine'
+import { allocate, type Allocation } from './allocation'
+import { num, spans } from './format'
 import type { Hourly } from './live'
 
 export type Kind = 'office' | 'retail' | 'school' | 'hotel' | 'restaurant' | 'health'
@@ -16,85 +17,21 @@ export const isKind = (u: Use): u is Kind => u in PROFILES
 export const TRAINED_MAX_C = 42.7 // hottest hour in the ComStock 2018 weather the type models learned from
 export const A0 = 1000 // m² of floor each type is planned for; W/m² times 1000 m² is kW, so the numbers carry straight over
 
-// ---------- OpenStreetMap tags to building use ----------
-const BY_AMENITY: Record<string, Use> = {
-  restaurant: 'restaurant', cafe: 'restaurant', fast_food: 'restaurant', bar: 'restaurant', pub: 'restaurant', food_court: 'restaurant', ice_cream: 'restaurant',
-  school: 'school', university: 'school', college: 'school', kindergarten: 'school',
-  hospital: 'health', clinic: 'health', doctors: 'health', dentist: 'health',
-  bank: 'office', townhall: 'office', courthouse: 'office', police: 'office', pharmacy: 'retail',
-  place_of_worship: 'other', parking: 'other', fuel: 'other', theatre: 'other', cinema: 'other',
-}
-const BY_BUILDING: Record<string, Use> = {
-  office: 'office', government: 'office', civic: 'office', public: 'office',
-  retail: 'retail', supermarket: 'retail', kiosk: 'retail', mall: 'retail',
-  school: 'school', university: 'school', college: 'school', kindergarten: 'school',
-  hotel: 'hotel', hospital: 'health', clinic: 'health',
-  house: 'home', residential: 'home', apartments: 'home', detached: 'home', terrace: 'home', semidetached_house: 'home', dormitory: 'home', bungalow: 'home',
-}
-const SKIP = new Set(['roof', 'bridge', 'construction', 'carport', 'ruins', 'collapsed', 'no', 'demolished'])
-// Specific use tags beat the building tag. An untagged commercial block downtown is most often an office, so that is the guess, and it is labeled.
-export function typeOf(tags: Record<string, string | undefined>): { use: Use; guessed: boolean } {
-  const b = tags.building ?? 'yes', a = tags.amenity && BY_AMENITY[tags.amenity]
-  if (a) return { use: a, guessed: false }
-  if (tags.healthcare) return { use: 'health', guessed: false }
-  if (['hotel', 'motel', 'hostel', 'guest_house'].includes(tags.tourism ?? '')) return { use: 'hotel', guessed: false }
-  if (tags.shop) return { use: 'retail', guessed: false }
-  if (tags.office) return { use: 'office', guessed: false }
-  if (BY_BUILDING[b]) return { use: BY_BUILDING[b], guessed: false }
-  if (b === 'yes' || b === 'commercial') return { use: 'office', guessed: true }
-  return { use: 'other', guessed: false } // warehouses, garages, churches, sheds: little or no cooling, not modeled
-}
-
-// ---------- Footprints ----------
-type LatLon = { lat: number; lon: number }
-export type OsmElement = { type: string; id: number; tags?: Record<string, string>; geometry?: LatLon[]; members?: { role: string; geometry?: LatLon[] }[] }
-export type Building = { id: number; osm: string; name?: string; use: Use; guessed: boolean; ring: [number, number][]; center: [number, number]; footM2: number; levels: number; levelsGuessed: boolean; heightM: number; floorM2: number }
-const LEVELS: Record<Use, number> = { office: 4, retail: 1, school: 2, hotel: 5, restaurant: 1, health: 3, home: 2, other: 1 }
-const STOREY_M = 3.5
-
-// Area in m² on a local flat projection: well under 1% off for a building.
-export function ringArea(ring: [number, number][]) {
-  const lat0 = (ring.reduce((s, p) => s + p[1], 0) / ring.length) * (Math.PI / 180), kx = 111320 * Math.cos(lat0), ky = 110574
-  let a = 0
-  for (let i = 0; i < ring.length - 1; i++) a += ring[i][0] * kx * ring[i + 1][1] * ky - ring[i + 1][0] * kx * ring[i][1] * ky
-  return Math.abs(a) / 2
-}
-const positive = (v?: string) => { const n = parseFloat(v ?? ''); return n > 0 && n < 900 ? n : undefined }
-
-export function parseBuildings(elements: OsmElement[]): Building[] {
-  const out: Building[] = []
-  for (const e of elements) {
-    const tags = e.tags ?? {}
-    if (SKIP.has(tags.building ?? '')) continue
-    const { use, guessed } = typeOf(tags)
-    const rings = e.type === 'relation' ? (e.members ?? []).filter((m) => m.role === 'outer').map((m) => m.geometry) : [e.geometry]
-    for (const g of rings) {
-      if (!g || g.length < 4 || g[0].lat !== g[g.length - 1].lat || g[0].lon !== g[g.length - 1].lon) continue // open rings need stitching; skipped
-      const ring = g.map((p) => [p.lon, p.lat] as [number, number]), footM2 = ringArea(ring)
-      if (footM2 < 25) continue
-      const lv = positive(tags['building:levels']), h = positive(tags.height)
-      const levels = lv ?? (h ? Math.max(1, Math.round(h / STOREY_M)) : LEVELS[use])
-      const n = ring.length - 1
-      out.push({ id: out.length, osm: `${e.type}/${e.id}`, name: tags.name, use, guessed, ring, footM2, levels, levelsGuessed: !lv && !h,
-        center: [ring.slice(0, n).reduce((s, p) => s + p[0], 0) / n, ring.slice(0, n).reduce((s, p) => s + p[1], 0) / n],
-        heightM: h ?? levels * STOREY_M, floorM2: footM2 * levels })
-    }
-  }
-  return out
-}
+import type { Building } from './geometry'
+export { typeOf, ringArea, parseBuildings, parseBuildingData, STOREY_M, type Building, type OsmElement } from './geometry'
 
 // ---------- Weather and per-type plans ----------
-export type Weather = { label: string; source: 'forecast' | 'saved' | 'replay'; savedOn?: string; clock: number[]; tempC: number[]; wetBulbC: number[]; weekend: boolean[]; rows: number[][] }
+export type Weather = { label: string; source: 'forecast' | 'saved' | 'replay'; savedOn?: string; clock: number[]; tempC: number[]; wetBulbC: number[]; weekend: boolean[]; modelClock?: number[]; modelWeekend?: boolean[]; rows: number[][] }
 export const fromHourly = (w: Hourly, label: string, source: Weather['source'], savedOn?: string): Weather =>
-  ({ label, source, savedOn, clock: w.clock, tempC: w.tempC, wetBulbC: w.wetBulbC, weekend: w.weekend, rows: w.rows(0) })
-export const REPLAY: Weather = { label: replayJson.label, source: 'replay', clock: replayJson.clock, tempC: replayJson.tempC, wetBulbC: replayJson.wetBulbC, weekend: replayJson.rows.map((r) => r[10] === 1), rows: replayJson.rows }
+  ({ label, source, savedOn, clock: w.clock, tempC: w.tempC, wetBulbC: w.wetBulbC, weekend: w.weekend, modelClock: w.modelClock, modelWeekend: w.modelWeekend, rows: w.rows(0) })
+export const REPLAY: Weather = { label: replayJson.label, source: 'replay', clock: replayJson.clock, modelClock: replayJson.clock.map(h => (h + 23) % 24), tempC: replayJson.tempC, wetBulbC: replayJson.wetBulbC, weekend: replayJson.rows.map((r) => r[10] === 1), rows: replayJson.rows }
 
 const models = {} as Record<Kind, Model>
 const modelOf = (k: Kind) => (models[k] ??= { ...PROFILES[k], maxKw: PROFILES[k].maxW, trainedTempC: [], trainedWetBulbC: [], otherKwWeekday: [], otherKwWeekend: [] })
 // One type's day for 1000 m² of floor: cooling electricity from its neural net, everything else from ComStock's warm-month average.
 export function kindDay(k: Kind, w: Weather) {
   const p = PROFILES[k]
-  return { clock: w.clock, tempC: w.tempC, co2gPerKwh: null, coolKw: w.rows.map((x) => predictKw(modelOf(k), x)), otherKw: w.clock.map((h, i) => (w.weekend[i] ? p.otherWeekend : p.otherWeekday)[h]) }
+  return { clock: w.clock, tempC: w.tempC, co2gPerKwh: null, coolKw: w.rows.map((x) => predictKw(modelOf(k), x)), otherKw: w.clock.map((h, i) => ((w.modelWeekend?.[i] ?? w.weekend[i]) ? p.otherWeekend : p.otherWeekday)[w.modelClock?.[i] ?? h]) }
 }
 export type KindPlan = { kind: Kind; kwhPerM2: number; base: Score; plan: Plan; otherKw: number[]; baseCoolKw: number[]; worth: boolean }
 export const SIZES = [0.04, 0.08, 0.14, 0.22] // kWh of stored cold per m² of floor
@@ -109,7 +46,15 @@ export function planKind(k: Kind, w: Weather, levels = 32): KindPlan {
   const worth = best / base.peakKw >= 0.05 && Math.max(...day.coolKw) >= 0.25 * PROFILES[k].peakW
   return { kind: k, kwhPerM2: pick.s, base, plan: pick.plan, otherKw: day.otherKw, baseCoolKw: day.coolKw, worth }
 }
-export const planKinds = (kinds: Kind[], w: Weather) => Object.fromEntries(kinds.map((k) => [k, planKind(k, w)])) as Partial<Record<Kind, KindPlan>>
+export function planKinds(kinds: Kind[], w: Weather): Partial<Record<Kind, KindPlan>> {
+  // Unsupported days have no eligible schedules. The UI checks the domain
+  // before planning so that the reason can be shown directly.
+  try { assertSupportedDay(w) } catch (error) {
+    if (error instanceof RangeError) return {}
+    throw error
+  }
+  return Object.fromEntries(kinds.map(k => [k, planKind(k, w)]))
+}
 
 // ---------- The district ----------
 export type Action = 'freeze' | 'melt' | 'idle'
@@ -119,25 +64,40 @@ export const actionAt = (p: KindPlan | undefined, h: number): Action => {
 }
 export type Scanned = Building & { kind?: Kind; scale: number; peakKw: number; cutKw: number; tankKwh: number; pcmM3: number }
 export type Scan = { buildings: Scanned[]; plans: Partial<Record<Kind, KindPlan>>; weather: Weather
-  baseKw: number[]; planKw: number[]; basePeak: number; planPeak: number; peakClock: number; tankKwh: number; pcmM3: number; floorM2: number; modeled: number; maxHourKw: number; maxCutKw: number }
+  baseKw: number[]; planKw: number[]; basePeak: number; planPeak: number; peakClock: number; planPeakClock: number
+  baseKwh: number; planKwh: number; tankKwh: number; pcmM3: number; floorM2: number; modeled: number; maxHourKw: number; maxCutKw: number
+  uncappedPeak: number; allocation: Allocation | null }
 const pcm = MATERIALS.bio5
 export const loadAt = (b: Scanned, p: KindPlan | undefined, h: number, planned = false) =>
-  p ? ((planned ? p.plan.coolKw[h] : p.baseCoolKw[h]) + p.otherKw[h]) * b.scale : 0
+  p ? ((planned && b.tankKwh > 0 ? p.plan.coolKw[h] : p.baseCoolKw[h]) + p.otherKw[h]) * b.scale : 0
 
-export function scanDistrict(buildings: Building[], plans: Partial<Record<Kind, KindPlan>>, weather: Weather): Scan {
-  const n = weather.clock.length, baseKw = Array(n).fill(0), planKw = Array(n).fill(0)
-  let tankKwh = 0, floorM2 = 0, modeled = 0, maxHourKw = 0, maxCutKw = 0
-  const out = buildings.map((b): Scanned => {
-    const p = isKind(b.use) ? plans[b.use] : undefined
-    if (!p) return { ...b, scale: 0, peakKw: 0, cutKw: 0, tankKwh: 0, pcmM3: 0 }
-    const scale = b.floorM2 / A0, t = p.worth ? p.kwhPerM2 * b.floorM2 : 0, s = { ...b, kind: p.kind, scale, peakKw: p.base.peakKw * scale, cutKw: p.worth ? (p.base.peakKw - p.plan.peakKw) * scale : 0, tankKwh: t, pcmM3: (t * 3600) / pcm.latent / pcm.rho }
-    for (let h = 0; h < n; h++) { const kw = loadAt(s, p, h); baseKw[h] += kw; planKw[h] += p.worth ? loadAt(s, p, h, true) : kw; maxHourKw = Math.max(maxHourKw, kw) }
-    tankKwh += t; floorM2 += b.floorM2; modeled++; maxCutKw = Math.max(maxCutKw, s.cutKw)
-    return s
+function scaled(b: Building, p?: KindPlan): Scanned {
+  if (!p) return { ...b, scale: 0, peakKw: 0, cutKw: 0, tankKwh: 0, pcmM3: 0 }
+  const scale = b.floorM2 / A0, tankKwh = p.worth ? p.kwhPerM2 * b.floorM2 : 0
+  return { ...b, kind: p.kind, scale, peakKw: p.base.peakKw * scale, cutKw: p.worth ? (p.base.peakKw - p.plan.peakKw) * scale : 0,
+    tankKwh, pcmM3: (tankKwh * 3600) / pcm.latent / pcm.rho }
+}
+const sum = (v: number[]) => v.reduce((n, x) => n + x, 0)
+
+export function scanDistrict(buildings: Building[], plans: Partial<Record<Kind, KindPlan>>, weather: Weather, limit: number | null = null): Scan {
+  const all = buildings.map(b => scaled(b, isKind(b.use) ? plans[b.use] : undefined))
+  const modeled = all.filter(b => b.kind)
+  const baseline = weather.clock.map((_, h) => sum(modeled.map(b => loadAt(b, plans[b.kind!], h))))
+  const candidates = modeled.filter(b => b.tankKwh > 0).map(b => {
+    const p = plans[b.kind!]!
+    return { id: b.id, floor: b.floorM2, capacity: b.tankKwh, delta: weather.clock.map((_, h) => (p.plan.coolKw[h] - p.baseCoolKw[h]) * b.scale) }
   })
-  const basePeak = Math.max(...baseKw)
-  return { buildings: out, plans, weather, baseKw, planKw, basePeak, planPeak: Math.max(...planKw), peakClock: weather.clock[baseKw.indexOf(basePeak)],
-    tankKwh, pcmM3: (tankKwh * 3600) / pcm.latent / pcm.rho, floorM2, modeled, maxHourKw, maxCutKw }
+  const total = (ids?: Set<number>) => baseline.map((v, h) => v + candidates.reduce((n, c) => n + (!ids || ids.has(c.id) ? c.delta[h] : 0), 0))
+  const unrestricted = total(), allocation = limit === null ? null : allocate(baseline, candidates, limit)
+  const chosen = allocation ? new Set(allocation.selected) : null
+  const planKw = chosen ? total(chosen) : unrestricted
+  const out = chosen ? all.map(b => b.tankKwh > 0 && !chosen.has(b.id) ? { ...b, cutKw: 0, tankKwh: 0, pcmM3: 0 } : b) : all
+  const basePeak = Math.max(...baseline), planPeak = Math.max(...planKw), tankKwh = sum(out.map(b => b.tankKwh))
+  return { buildings: out, plans, weather, baseKw: baseline, planKw, basePeak, planPeak, peakClock: weather.clock[baseline.indexOf(basePeak)],
+    planPeakClock: weather.clock[planKw.indexOf(planPeak)], baseKwh: sum(baseline), planKwh: sum(planKw),
+    tankKwh, pcmM3: (tankKwh * 3600) / pcm.latent / pcm.rho, floorM2: sum(modeled.map(b => b.floorM2)), modeled: modeled.length,
+    maxHourKw: Math.max(0, ...out.map(b => b.peakKw)), maxCutKw: Math.max(0, ...out.map(b => b.cutKw)),
+    uncappedPeak: Math.max(...unrestricted), allocation }
 }
 
 // ---------- Color coding (validated with the dataviz palette checker on #0B0F17) ----------
@@ -164,7 +124,7 @@ export function colorOf(b: Scanned, s: Scan, mode: ColorMode, h: number) {
   if (!p) return NOT_MODELED
   if (mode === 'load') return ramp(LOAD_RAMP, logT(loadAt(b, p, h), s.maxHourKw))
   if (mode === 'savings') return b.cutKw > 0 ? ramp(SAVE_RAMP, logT(b.cutKw, s.maxCutKw)) : ACTION_COLOR.idle
-  return p.worth ? ACTION_COLOR[actionAt(p, h)] : ACTION_COLOR.idle
+  return b.tankKwh > 0 ? ACTION_COLOR[actionAt(p, h)] : ACTION_COLOR.idle
 }
 
 // ---------- Suggestions ----------
@@ -172,28 +132,27 @@ export type Tip = { tone: 'do' | 'info' | 'warn'; title: string; body: string }
 const kindLabel = (k: Kind) => PROFILES[k].label
 export const placeName = (b: Scanned) => b.name ?? `${b.guessed ? 'Untyped building' : kindLabel(b.kind ?? 'office')} · ${num(b.floorM2)} m²`
 export function tips(s: Scan): Tip[] {
-  const w = s.weather, out: Tip[] = [], tMax = Math.max(...w.tempC), tMin = Math.min(...w.tempC)
-  const cut = s.basePeak > 0 ? (s.basePeak - s.planPeak) / s.basePeak : 0
+  const w = s.weather, out: Tip[] = [], tMax = Math.max(...w.tempC)
+  const cut = s.basePeak - s.planPeak
   if (!s.modeled) return [{ tone: 'info', title: 'No commercial buildings found here', body: 'ComStock models offices, shops, schools, hotels, restaurants and clinics. Try a downtown.' }]
-  if (cut < 0.03) out.push({ tone: 'warn', title: 'Skip charging tonight', body: `Tomorrow peaks at only ${tMax.toFixed(0)} °C, and a tank cuts the district peak by ${(cut * 100).toFixed(1)}%. Save it for the next heat wave.` })
-  else {
-    const kinds = (Object.values(s.plans) as KindPlan[]).filter((p) => p.worth).sort((a, b) => floorOf(s, b.kind) - floorOf(s, a.kind))
-    const top = kinds[0], sp = top && spans(top.plan.frozen, w.clock)
-    if (sp?.freeze && sp.melt) out.push({ tone: 'do', title: `Freeze ${sp.freeze}, melt ${sp.melt}`, body: `${kindLabel(top.kind)}s are ${Math.round((floorOf(s, top.kind) / s.floorM2) * 100)}% of the floor space here. Their schedule sets the district peak, so start here.` })
+  if (!s.tankKwh) {
+    out.push({ tone: 'warn', title: s.allocation ? 'No tanks selected' : 'Skip charging tonight',
+      body: s.allocation ? 'No combination was selected under this limit. Try a larger storage budget or reset the estimates.' : 'No building type met the cooling demand and peak reduction thresholds on this day.' })
+  } else if (cut < 1e-6) {
+    out.push({ tone: 'warn', title: cut < -1e-6 ? 'District peak rises' : 'District peak unchanged',
+      body: 'Some individual peaks fall, but the combined district peak does not. These tank sizes describe a simulation, not an installation recommendation.' })
+  } else {
+    const types = (Object.values(s.plans) as KindPlan[]).filter(p => floorOf(s, p.kind) > 0).sort((a, b) => floorOf(s, b.kind) - floorOf(s, a.kind))
+    const top = types[0], sp = top && spans(top.plan.frozen, w.clock)
+    if (sp?.freeze && sp.melt) out.push({ tone: 'do', title: `Freeze ${sp.freeze}, melt ${sp.melt}`, body: `This schedule applies to the selected ${kindLabel(top.kind).toLowerCase()} buildings, covering ${Math.round(100 * floorOf(s, top.kind) / s.floorM2)}% of modeled floor area.` })
     const big = [...s.buildings].sort((a, b) => b.cutKw - a.cutKw).slice(0, 3).filter((b) => b.cutKw > 0)
-    if (big.length) out.push({ tone: 'do', title: `Start with ${big.length === 1 ? 'one building' : `these ${big.length} buildings`}`, body: big.map((b) => `${placeName(b)}: −${num(b.cutKw)} kW with a ${num(b.tankKwh)} kWh tank`).join('. ') + '.' })
-    const night = w.tempC.indexOf(tMin), day = w.tempC.indexOf(tMax), ratio = copFreeze(tMin, 'bio5') / copCool(tMax)
-    out.push({ tone: 'info', title: `Night air is ${(tMax - tMin).toFixed(0)} °C cooler`, body: ratio >= 1
-      ? `Freezing at ${clockLabel(w.clock[night])} takes ${Math.round((1 - 1 / ratio) * 100)}% less power per kWh of cold than cooling at ${clockLabel(w.clock[day])}, so shifting saves energy too.`
-      : `Freezing at ${clockLabel(w.clock[night])} uses ${Math.round((1 / ratio - 1) * 100)}% more power per kWh of cold than cooling at ${clockLabel(w.clock[day])}: you pay a little energy to move it off the peak.` })
+    if (big.length) out.push({ tone: 'do', title: 'Largest individual peak cuts', body: big.map(b => `${placeName(b)} saves ${num(b.cutKw)} kW with ${num(b.tankKwh)} kWh of storage`).join('. ') + '.' })
   }
-  const after = w.clock.indexOf(15)
-  if (w.weekend[after] && s.plans.office && !s.plans.office.worth) out.push({ tone: 'info', title: 'Tomorrow is a weekend', body: 'Offices run light, so their busiest hour is tonight, before a tank could charge. Their tanks can rest.' })
-  if (tMax > TRAINED_MAX_C) out.push({ tone: 'warn', title: 'Hotter than the models have seen', body: `Tomorrow reaches ${tMax.toFixed(1)} °C; the type models learned from weather up to ${TRAINED_MAX_C} °C. Treat the numbers as a rough guide.` })
-  const guessed = s.buildings.filter((b) => b.kind && b.guessed).length, skipped = s.buildings.length - s.modeled
-  if (guessed > s.modeled / 2) out.push({ tone: 'info', title: `${guessed} of ${s.modeled} buildings had no type`, body: 'OpenStreetMap leaves most downtown blocks untagged, so Meltline treats them as offices. Tagging them on openstreetmap.org sharpens this map.' })
-  if (skipped) out.push({ tone: 'info', title: `${skipped} buildings shown in gray`, body: 'Homes, garages and churches are outside ComStock, which covers commercial buildings only.' })
+  const delta = s.planKwh - s.baseKwh
+  out.push({ tone: delta > 0.5 ? 'warn' : 'info', title: Math.abs(delta) < 0.5 ? 'No material change in daily electricity' : `${num(Math.abs(delta))} kWh ${delta > 0 ? 'more' : 'less'} electricity`,
+    body: `Over 24 hours, the modeled district uses ${num(s.baseKwh)} kWh without storage and ${num(s.planKwh)} kWh with this plan.` })
+  if (tMax > TRAINED_MAX_C) out.push({ tone: 'warn', title: 'Hotter than the models have seen', body: `This day reaches ${tMax.toFixed(1)} °C. The models trained on weather up to ${TRAINED_MAX_C} °C. Treat these numbers as rough estimates.` })
   return out
 }
-const floorOf = (s: Scan, k: Kind) => s.buildings.reduce((a, b) => a + (b.kind === k ? b.floorM2 : 0), 0)
+const floorOf = (s: Scan, k: Kind) => s.buildings.reduce((a, b) => a + (b.kind === k && b.tankKwh ? b.floorM2 : 0), 0)
 export const mw = (kw: number) => (kw >= 1000 ? `${(kw / 1000).toFixed(kw >= 10000 ? 1 : 2)} MW` : `${num(kw)} kW`)

@@ -7,13 +7,13 @@ const LETTER = { 1: 'F', 0: '', [-1]: 'M' } as const
 
 // The 24-hour tank sequencer. Click or drag paints the brush; clicking a cell that already has it clears it.
 // Hovering a cell moves the shared hour, so the chart and the tank follow. `snap` replays the cells' snap-in when it changes.
-export function Painter({ marks, brush, trimmed, clock, hour, snap, onMarks, onBrush, onHover, children }: {
+export function Painter({ marks, brush, trimmed, clock, hour, snap, onEdit, onBrush, onHover, children }: {
   marks: Mark[]; brush: Mark; trimmed: (string | null)[]; clock: number[]; hour: number; snap: number
-  onMarks: (m: Mark[]) => void; onBrush: (b: Mark) => void; onHover: (h: number | null) => void; children?: ReactNode
+  onEdit: (h: number, m: Mark) => void; onBrush: (b: Mark) => void; onHover: (h: number | null) => void; children?: ReactNode
 }) {
   const [focus, setFocus] = useState(0)
   const paint = useRef<Mark | null>(null), cells = useRef<(HTMLButtonElement | null)[]>([])
-  const set = (h: number, m: Mark) => { if (marks[h] !== m) onMarks(marks.map((v, i) => (i === h ? m : v))) }
+  const set = (h: number, m: Mark) => { if (marks[h] !== m) onEdit(h, m) }
   const cellAt = (e: PointerEvent) => Number((document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest('[data-h]')?.getAttribute('data-h') ?? NaN)
   const down = (e: PointerEvent) => {
     const h = cellAt(e); if (Number.isNaN(h)) return

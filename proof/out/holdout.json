@@ -1,0 +1,412 @@
+[
+  {
+    "date": "2018-05-01",
+    "high_c": 26.4,
+    "no_tank_kw": 148.302853,
+    "timer_kw": 230.059961,
+    "line_kw": 142.729275,
+    "net_kw": 129.653553,
+    "perfect_load_kw": 121.701587,
+    "net_reduction_pct": 12.575146
+  },
+  {
+    "date": "2018-05-02",
+    "high_c": 28.2,
+    "no_tank_kw": 150.671463,
+    "timer_kw": 244.403174,
+    "line_kw": 142.772217,
+    "net_kw": 129.515214,
+    "perfect_load_kw": 123.647171,
+    "net_reduction_pct": 14.041311
+  },
+  {
+    "date": "2018-05-03",
+    "high_c": 27.8,
+    "no_tank_kw": 149.117599,
+    "timer_kw": 243.877692,
+    "line_kw": 142.11377,
+    "net_kw": 129.782377,
+    "perfect_load_kw": 122.453101,
+    "net_reduction_pct": 12.966426
+  },
+  {
+    "date": "2018-05-04",
+    "high_c": 30.8,
+    "no_tank_kw": 165.537537,
+    "timer_kw": 244.266573,
+    "line_kw": 151.674385,
+    "net_kw": 136.377586,
+    "perfect_load_kw": 130.218737,
+    "net_reduction_pct": 17.61531
+  },
+  {
+    "date": "2018-05-05",
+    "high_c": 30.3,
+    "no_tank_kw": 117.348564,
+    "timer_kw": 285.682277,
+    "line_kw": 111.393597,
+    "net_kw": 111.393597,
+    "perfect_load_kw": 111.393597,
+    "net_reduction_pct": 5.074598
+  },
+  {
+    "date": "2018-05-06",
+    "high_c": 28.2,
+    "no_tank_kw": 94.254982,
+    "timer_kw": 219.617742,
+    "line_kw": 74.204088,
+    "net_kw": 77.327863,
+    "perfect_load_kw": 52.429816,
+    "net_reduction_pct": 17.958859
+  },
+  {
+    "date": "2018-06-04",
+    "high_c": 35.1,
+    "no_tank_kw": 200.904785,
+    "timer_kw": 260.892436,
+    "line_kw": 165.400262,
+    "net_kw": 157.817653,
+    "perfect_load_kw": 151.240289,
+    "net_reduction_pct": 21.446544
+  },
+  {
+    "date": "2018-06-05",
+    "high_c": 31.7,
+    "no_tank_kw": 164.148438,
+    "timer_kw": 285.452007,
+    "line_kw": 155.34833,
+    "net_kw": 136.665029,
+    "perfect_load_kw": 130.498423,
+    "net_reduction_pct": 16.743022
+  },
+  {
+    "date": "2018-06-06",
+    "high_c": 28.3,
+    "no_tank_kw": 162.254684,
+    "timer_kw": 276.232861,
+    "line_kw": 144.460256,
+    "net_kw": 132.831213,
+    "perfect_load_kw": 129.173781,
+    "net_reduction_pct": 18.134127
+  },
+  {
+    "date": "2018-06-07",
+    "high_c": 30.1,
+    "no_tank_kw": 165.70282,
+    "timer_kw": 239.757394,
+    "line_kw": 143.696548,
+    "net_kw": 131.985247,
+    "perfect_load_kw": 130.659342,
+    "net_reduction_pct": 20.348219
+  },
+  {
+    "date": "2018-06-08",
+    "high_c": 33,
+    "no_tank_kw": 182.150436,
+    "timer_kw": 280.403175,
+    "line_kw": 154.358826,
+    "net_kw": 145.149912,
+    "perfect_load_kw": 140.601825,
+    "net_reduction_pct": 20.313168
+  },
+  {
+    "date": "2018-06-09",
+    "high_c": 27.6,
+    "no_tank_kw": 117.754822,
+    "timer_kw": 285.775691,
+    "line_kw": 114.205723,
+    "net_kw": 114.205723,
+    "perfect_load_kw": 114.205723,
+    "net_reduction_pct": 3.013973
+  },
+  {
+    "date": "2018-06-10",
+    "high_c": 29.4,
+    "no_tank_kw": 96.940346,
+    "timer_kw": 245.942044,
+    "line_kw": 90.023407,
+    "net_kw": 87.101668,
+    "perfect_load_kw": 66.78281,
+    "net_reduction_pct": 10.149209
+  },
+  {
+    "date": "2018-07-09",
+    "high_c": 38.2,
+    "no_tank_kw": 215.335541,
+    "timer_kw": 264.908931,
+    "line_kw": 173.068227,
+    "net_kw": 167.139684,
+    "perfect_load_kw": 160.921637,
+    "net_reduction_pct": 22.381747
+  },
+  {
+    "date": "2018-07-10",
+    "high_c": 39.1,
+    "no_tank_kw": 214.448227,
+    "timer_kw": 286.503078,
+    "line_kw": 179.123957,
+    "net_kw": 179.028522,
+    "perfect_load_kw": 167.270636,
+    "net_reduction_pct": 16.51667
+  },
+  {
+    "date": "2018-07-11",
+    "high_c": 37.6,
+    "no_tank_kw": 220.429123,
+    "timer_kw": 286.339885,
+    "line_kw": 175.621343,
+    "net_kw": 172.46332,
+    "perfect_load_kw": 167.96668,
+    "net_reduction_pct": 21.760193
+  },
+  {
+    "date": "2018-07-12",
+    "high_c": 36.5,
+    "no_tank_kw": 220.512711,
+    "timer_kw": 286.440769,
+    "line_kw": 179.817058,
+    "net_kw": 178.121694,
+    "perfect_load_kw": 165.979857,
+    "net_reduction_pct": 19.223843
+  },
+  {
+    "date": "2018-07-13",
+    "high_c": 37,
+    "no_tank_kw": 188.37735,
+    "timer_kw": 286.702846,
+    "line_kw": 169.446601,
+    "net_kw": 181.001306,
+    "perfect_load_kw": 148.966103,
+    "net_reduction_pct": 3.915568
+  },
+  {
+    "date": "2018-07-14",
+    "high_c": 38.1,
+    "no_tank_kw": 241.102249,
+    "timer_kw": 286.533748,
+    "line_kw": 190.463027,
+    "net_kw": 186.163119,
+    "perfect_load_kw": 177.462926,
+    "net_reduction_pct": 22.786652
+  },
+  {
+    "date": "2018-07-15",
+    "high_c": 35.8,
+    "no_tank_kw": 217.729523,
+    "timer_kw": 264.917335,
+    "line_kw": 169.103436,
+    "net_kw": 162.655684,
+    "perfect_load_kw": 157.644511,
+    "net_reduction_pct": 25.294613
+  },
+  {
+    "date": "2018-08-13",
+    "high_c": 33.5,
+    "no_tank_kw": 198.600143,
+    "timer_kw": 264.693694,
+    "line_kw": 162.833783,
+    "net_kw": 156.230251,
+    "perfect_load_kw": 151.856415,
+    "net_reduction_pct": 21.334271
+  },
+  {
+    "date": "2018-08-14",
+    "high_c": 31.1,
+    "no_tank_kw": 185.286591,
+    "timer_kw": 282.703701,
+    "line_kw": 155.75862,
+    "net_kw": 141.789532,
+    "perfect_load_kw": 138.189532,
+    "net_reduction_pct": 23.475556
+  },
+  {
+    "date": "2018-08-15",
+    "high_c": 31.3,
+    "no_tank_kw": 187.483444,
+    "timer_kw": 268.743541,
+    "line_kw": 156.358433,
+    "net_kw": 147.787792,
+    "perfect_load_kw": 140.460456,
+    "net_reduction_pct": 21.172884
+  },
+  {
+    "date": "2018-08-16",
+    "high_c": 34.4,
+    "no_tank_kw": 200.199661,
+    "timer_kw": 285.510799,
+    "line_kw": 168.831373,
+    "net_kw": 153.869226,
+    "perfect_load_kw": 148.611216,
+    "net_reduction_pct": 23.142114
+  },
+  {
+    "date": "2018-08-17",
+    "high_c": 37.1,
+    "no_tank_kw": 213.397385,
+    "timer_kw": 286.014713,
+    "line_kw": 180.413892,
+    "net_kw": 168.971842,
+    "perfect_load_kw": 162.210506,
+    "net_reduction_pct": 20.818223
+  },
+  {
+    "date": "2018-08-18",
+    "high_c": 37.8,
+    "no_tank_kw": 176.072815,
+    "timer_kw": 286.2942,
+    "line_kw": 133.468386,
+    "net_kw": 133.468386,
+    "perfect_load_kw": 125.723392,
+    "net_reduction_pct": 24.197051
+  },
+  {
+    "date": "2018-08-19",
+    "high_c": 35.8,
+    "no_tank_kw": 136.027649,
+    "timer_kw": 262.306751,
+    "line_kw": 107.894977,
+    "net_kw": 115.994751,
+    "perfect_load_kw": 102.661629,
+    "net_reduction_pct": 14.727078
+  },
+  {
+    "date": "2018-09-17",
+    "high_c": 28.6,
+    "no_tank_kw": 158.719116,
+    "timer_kw": 230.356846,
+    "line_kw": 155.144596,
+    "net_kw": 133.17935,
+    "perfect_load_kw": 125.904761,
+    "net_reduction_pct": 16.091172
+  },
+  {
+    "date": "2018-09-18",
+    "high_c": 28.4,
+    "no_tank_kw": 159.23407,
+    "timer_kw": 253.464395,
+    "line_kw": 149.043502,
+    "net_kw": 135.048197,
+    "perfect_load_kw": 127.163859,
+    "net_reduction_pct": 15.188881
+  },
+  {
+    "date": "2018-09-19",
+    "high_c": 31.6,
+    "no_tank_kw": 174.628021,
+    "timer_kw": 271.24114,
+    "line_kw": 166.139101,
+    "net_kw": 140.411969,
+    "perfect_load_kw": 134.54976,
+    "net_reduction_pct": 19.593678
+  },
+  {
+    "date": "2018-09-20",
+    "high_c": 32.7,
+    "no_tank_kw": 178.792969,
+    "timer_kw": 277.985904,
+    "line_kw": 163.425363,
+    "net_kw": 139.383981,
+    "perfect_load_kw": 136.120684,
+    "net_reduction_pct": 22.041688
+  },
+  {
+    "date": "2018-09-21",
+    "high_c": 33.7,
+    "no_tank_kw": 191.130722,
+    "timer_kw": 281.978567,
+    "line_kw": 168.971041,
+    "net_kw": 148.589981,
+    "perfect_load_kw": 145.242155,
+    "net_reduction_pct": 22.257406
+  },
+  {
+    "date": "2018-09-22",
+    "high_c": 32.4,
+    "no_tank_kw": 141.09285,
+    "timer_kw": 285.763515,
+    "line_kw": 113.528534,
+    "net_kw": 112.19558,
+    "perfect_load_kw": 112.19558,
+    "net_reduction_pct": 20.481031
+  },
+  {
+    "date": "2018-09-23",
+    "high_c": 31.6,
+    "no_tank_kw": 105.708969,
+    "timer_kw": 261.829673,
+    "line_kw": 101.537094,
+    "net_kw": 98.519703,
+    "perfect_load_kw": 87.565453,
+    "net_reduction_pct": 6.800999
+  },
+  {
+    "date": "2018-10-22",
+    "high_c": 26.7,
+    "no_tank_kw": 145.749691,
+    "timer_kw": 213.011927,
+    "line_kw": 138.406094,
+    "net_kw": 124.009846,
+    "perfect_load_kw": 118.418414,
+    "net_reduction_pct": 14.915877
+  },
+  {
+    "date": "2018-10-23",
+    "high_c": 23.4,
+    "no_tank_kw": 143.418121,
+    "timer_kw": 235.12811,
+    "line_kw": 139.432871,
+    "net_kw": 129.499597,
+    "perfect_load_kw": 118.813942,
+    "net_reduction_pct": 9.704857
+  },
+  {
+    "date": "2018-10-24",
+    "high_c": 25.4,
+    "no_tank_kw": 145.314335,
+    "timer_kw": 236.368039,
+    "line_kw": 141.660706,
+    "net_kw": 129.789094,
+    "perfect_load_kw": 120.553129,
+    "net_reduction_pct": 10.683902
+  },
+  {
+    "date": "2018-10-25",
+    "high_c": 28.1,
+    "no_tank_kw": 156.647079,
+    "timer_kw": 242.2721,
+    "line_kw": 151.876367,
+    "net_kw": 134.494797,
+    "perfect_load_kw": 125.167924,
+    "net_reduction_pct": 14.141523
+  },
+  {
+    "date": "2018-10-26",
+    "high_c": 28,
+    "no_tank_kw": 155.952209,
+    "timer_kw": 260.611322,
+    "line_kw": 153.636979,
+    "net_kw": 139.578249,
+    "perfect_load_kw": 124.082462,
+    "net_reduction_pct": 10.499345
+  },
+  {
+    "date": "2018-10-27",
+    "high_c": 28.1,
+    "no_tank_kw": 117.210258,
+    "timer_kw": 253.221051,
+    "line_kw": 109.207264,
+    "net_kw": 97.311612,
+    "perfect_load_kw": 83.210258,
+    "net_reduction_pct": 16.976881
+  },
+  {
+    "date": "2018-10-28",
+    "high_c": 26.5,
+    "no_tank_kw": 96.082268,
+    "timer_kw": 242.417524,
+    "line_kw": 80.369723,
+    "net_kw": 78.178357,
+    "perfect_load_kw": 61.592921,
+    "net_reduction_pct": 18.633938
+  }
+]

@@ -1,5 +1,7 @@
 # 1. MVP
 
+> Original design notes. The [current app guide](../README.md) covers the city scan, revised controls, two validation studies and offline replay. The former trust dialog has been replaced by How it works and the validation section.
+
 ## Problem
 
 On hot afternoons every air conditioner works hardest at the same time. On September 6, 2022, California's grid reached a record 52,061 MW, and the state sent a text alert asking people to cut back. Demand fell by more than 2,100 MW within five minutes ([CAISO](https://www.caiso.com/documents/summermarketperformancereportforseptember2022.pdf), [EIA](https://www.eia.gov/todayinenergy/detail.php?id=54039)). The IEA expects energy use for space cooling to more than triple by 2050 without efficiency action ([IEA](https://www.iea.org/reports/the-future-of-cooling)).

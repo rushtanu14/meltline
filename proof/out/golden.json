@@ -38,8 +38,8 @@
    "co2": {
     "peakKw": 282,
     "peakClock": 14,
-    "eveningKw": 269.4,
-    "kwh": 2883.9,
+    "eveningKw": 264.4,
+    "kwh": 2882.6,
     "co2Kg": 957.6
    },
    "peak_10mm": {
@@ -53,7 +53,7 @@
     "peakKw": 239.6,
     "peakClock": 16,
     "eveningKw": 239.6,
-    "kwh": 2977.6,
+    "kwh": 2977.7,
     "co2Kg": 1008.9
    },
    "peak_ice": {
@@ -98,8 +98,8 @@
    "timer": {
     "peakKw": 286.3,
     "peakClock": 21,
-    "eveningKw": 123.9,
-    "kwh": 1366,
+    "eveningKw": 123,
+    "kwh": 1366.2,
     "co2Kg": 329
    },
    "peak": {
@@ -134,8 +134,8 @@
     "peakKw": 164.7,
     "peakClock": 16,
     "eveningKw": 164.7,
-    "kwh": 1447.2,
-    "co2Kg": 344.8
+    "kwh": 1447.1,
+    "co2Kg": 344.9
    },
    "peak_ice": {
     "peakKw": 147.3,
