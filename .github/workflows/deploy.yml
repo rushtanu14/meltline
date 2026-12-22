@@ -23,6 +23,9 @@ jobs:
       - run: npm run verify
       - run: python3 -B -m unittest discover -s proof -p test_metered.py
       - run: npm ci --prefix video/tools
+        env:
+          # Kokoro uses the bundled CPU runtime. Linux otherwise fetches optional CUDA binaries.
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
       - run: npm test --prefix video/tools
       - uses: actions/upload-pages-artifact@v4
         with:

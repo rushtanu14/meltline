@@ -5,11 +5,13 @@ Run these commands from the project root with Node 24 and Google Chrome. The rec
 The recorder pins patched versions of Sharp and tar for its current Transformers and ONNX Runtime dependencies. Recheck these overrides when upgrading Kokoro. Run `npm audit --prefix video/tools` and verify a fresh narration as well as the cached recording path.
 
 ```sh
-npm ci --prefix video/tools
+ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --prefix video/tools
 npm test --prefix video/tools
 npm run build
 npm run preview -- --port 4173 --strictPort
 ```
+
+Kokoro uses the CPU runtime included in the package. The install flag skips the optional GPU download on Linux.
 
 Keep that server running. In a second terminal, rehearse all nine chapters against the production build. The rehearsal checks the July 13 school loss, the largest gap to hindsight and the July 14 timer win. It uses browser screenshots in memory and writes no takes. The installed app must report that its replay is available offline.
 

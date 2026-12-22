@@ -94,7 +94,7 @@ npm run preview                # production app, including offline support
 npx playwright install chromium
 npm run verify
 python3 -B -m unittest discover -s proof -p test_metered.py
-npm ci --prefix video/tools
+ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --prefix video/tools
 npm test --prefix video/tools
 ```
 
